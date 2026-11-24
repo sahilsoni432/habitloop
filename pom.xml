@@ -14,6 +14,7 @@
         <module>libs/common</module>
         <module>services/user-service</module>
         <module>services/activity-service</module>
+        <module>services/challenge-service</module>
     </modules>
 
     <properties>
