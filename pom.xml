@@ -13,6 +13,7 @@
     <modules>
         <module>libs/common</module>
         <module>services/user-service</module>
+        <module>services/activity-service</module>
     </modules>
 
     <properties>
