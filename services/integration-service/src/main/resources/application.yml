@@ -1,0 +1,25 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: integration-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/habitloop_integration}
+    username: ${DB_USER:habitloop}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+habitloop:
+  activity-service:
+    url: ${ACTIVITY_SERVICE_URL:http://localhost:8082}
+  security:
+    public-paths:
+      - /api/integrations/events/**
+      - /v3/api-docs/**
+      - /swagger-ui/**
