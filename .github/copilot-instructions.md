@@ -62,6 +62,14 @@ Path routing is the same locally (nginx) and in AWS (ALB):
   - Use structured JSON logs with `correlationId`, `tenantId` and `service`.
   - Propagate the `X-Correlation-Id` header across calls.
 - **Tests:** JUnit 5 + AssertJ for every application service. Use `@WebMvcTest` for controllers and Testcontainers (Postgres) for repositories.
+  - Every service has a `<Service>ApplicationIT` (`@SpringBootTest` + Testcontainers, run by failsafe) that boots the **full app** and exercises the main flow end to end. This catches missing beans and migration errors.
+  - Web tests use the **real** `libs/common` JWT security chain with a 32+ byte test secret. Never replace it with a test-only security config.
+  - Acceptance is always **0 skipped tests**: Docker is available and Testcontainers comes from the root BOM.
+- **Outbound HTTP to another service:**
+  - Put the client in `infrastructure.client`, behind an interface in `application`.
+  - Use `RestClient` with connect timeout 2 s and read timeout 5 s, forwarding the caller's JWT and `X-Correlation-Id`.
+  - A downstream 404 becomes a 400 with a clear message. Downstream 5xx or timeouts become 502.
+- **Status codes:** 201 create, 200 idempotent replay, 204 delete, 400 validation, 401 no/invalid token, 404 not found or other tenant, 409 conflict, 410 expired, 502 downstream failure.
 
 ## 4. Multi-Tenancy Rules (non-negotiable)
 
@@ -77,6 +85,17 @@ Path routing is the same locally (nginx) and in AWS (ALB):
 - **Envelope** (shared record in `libs/common`): `eventId (UUID)`, `type`, `version`, `tenantId`, `userId`, `occurredAt`, `source`, `payload`.
   - EventBridge `source = "habitloop.<service>"` and `detail-type = type`.
 - **Publishing:** use the `DomainEventPublisher` interface. The EventBridge implementation uses an endpoint override for LocalStack locally.
+- **Reliable publishing pattern** (reference: activity-service `ActivityLoggedRelay`). Never lose an event:
+  1. The source row stores a `published_at` column (NULL means not yet published).
+  2. Publish from a `@TransactionalEventListener(AFTER_COMMIT)`. On success, mark `published_at` in a `REQUIRES_NEW` transaction. On failure, log a warning with ids and **never rethrow**, so the API response is unaffected.
+  3. A `@Scheduled(fixedDelay = 30s)` relay republishes up to 100 unpublished rows older than 30 s. One failure must not stop the batch.
+- **Event IDs are deterministic and unique per state change.** Re-sending the same change reuses the same id; a new change gets a new id.
+  - Use the row id (e.g. `logId`), or `UUID.nameUUIDFromBytes("<entityIds>:<change>:<epochMillis>")`.
+- **Every lifecycle change that consumers depend on emits its own event:** create, update, leave, delete. Use soft deletes (`*_at` columns) so the relay can track them.
+- **Consumers (SQS):**
+  - Dedupe by `eventId`, and make the side effect idempotent.
+  - Tolerate out-of-order and duplicate delivery: compare `occurredAt` and ignore stale changes.
+  - Delete the message only after success. Poison messages go to the DLQ after `maxReceiveCount = 5`.
 - **Idempotency is mandatory for every consumer:**
   - **Ingestion:** `UNIQUE (tenant_id, source, external_event_id)` on raw device events. A duplicate returns `200` with the existing record, not an error.
   - **Activity logs:** `UNIQUE (tenant_id, idempotency_key)`. The API accepts an `Idempotency-Key` header; for events, the key is the `eventId`.
