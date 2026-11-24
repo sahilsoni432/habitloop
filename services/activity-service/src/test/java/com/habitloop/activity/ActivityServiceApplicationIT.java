@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -46,8 +47,19 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.localstack.LocalStackContainer;
+import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
+import software.amazon.awssdk.services.sqs.model.GetQueueAttributesRequest;
+import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
+import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
+import static org.awaitility.Awaitility.await;
 
 @SpringBootTest(properties = "HABITLOOP_JWT_SECRET=01234567890123456789012345678901")
 @AutoConfigureMockMvc
@@ -58,11 +70,24 @@ class ActivityServiceApplicationIT {
     @Container
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
 
+    @Container
+    private static final LocalStackContainer LOCALSTACK = new LocalStackContainer(
+                    DockerImageName.parse("localstack/localstack:3.8.1"))
+            .withServices(LocalStackContainer.Service.SQS);
+
+    private static String activityLogQueueUrl;
+
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.cloud.aws.endpoint", () -> LOCALSTACK.getEndpointOverride(LocalStackContainer.Service.SQS)
+                .toString());
+        registry.add("spring.cloud.aws.region.static", LOCALSTACK::getRegion);
+        registry.add("spring.cloud.aws.credentials.access-key", LOCALSTACK::getAccessKey);
+        registry.add("spring.cloud.aws.credentials.secret-key", LOCALSTACK::getSecretKey);
+        registry.add("habitloop.queues.activity-log-requests", ActivityServiceApplicationIT::activityLogQueueUrl);
     }
 
     @Autowired
@@ -234,6 +259,124 @@ class ActivityServiceApplicationIT {
                 .get()
                 .extracting(log -> log.getPublishedAt())
                 .isNotNull();
+    }
+
+    @Test
+    void duplicateActivityLogRequestedMessagesCreateOneDeviceLog() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID tenantId = UUID.randomUUID();
+        String token = token(userId, tenantId);
+        MvcResult createResult = mockMvc.perform(post("/api/activities")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Cycle",
+                                  "frequency": "DAILY",
+                                  "daysOfWeek": [],
+                                  "preferredTime": "08:00:00",
+                                  "timezone": "UTC"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String activityId = objectMapper.readTree(createResult.getResponse().getContentAsString())
+                .path("id")
+                .asText();
+        String idempotencyKey = "device:localstack-duplicate-1";
+        String message = """
+                {
+                  "version": "0",
+                  "id": "%s",
+                  "detail-type": "ActivityLogRequested",
+                  "source": "habitloop.event-normalizer",
+                  "account": "000000000000",
+                  "time": "2026-11-25T01:45:00Z",
+                  "region": "us-east-1",
+                  "resources": [],
+                  "detail": {
+                    "eventId": "%s",
+                    "type": "ActivityLogRequested",
+                    "version": 1,
+                    "tenantId": "%s",
+                    "userId": "%s",
+                    "occurredAt": "2026-11-25T01:45:00Z",
+                    "source": "habitloop.event-normalizer",
+                    "payload": {
+                      "activityId": "%s",
+                      "status": "DONE",
+                      "loggedFor": "2026-11-25",
+                      "source": "DEVICE",
+                      "idempotencyKey": "%s",
+                      "provider": "FITBIT",
+                      "eventType": "STEPS_GOAL_MET",
+                      "value": 10000,
+                      "valueUnit": "STEPS"
+                    }
+                  }
+                }
+                """
+                .formatted(
+                        UUID.randomUUID(),
+                        UUID.nameUUIDFromBytes("ActivityLogRequested:localstack-duplicate-1"
+                                .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                        tenantId,
+                        userId,
+                        activityId,
+                        idempotencyKey);
+
+        try (SqsClient sqsClient = localSqsClient()) {
+            sqsClient.sendMessage(SendMessageRequest.builder()
+                    .queueUrl(activityLogQueueUrl())
+                    .messageBody(message)
+                    .build());
+            sqsClient.sendMessage(SendMessageRequest.builder()
+                    .queueUrl(activityLogQueueUrl())
+                    .messageBody(message)
+                    .build());
+
+            await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+                var attributes = sqsClient.getQueueAttributes(GetQueueAttributesRequest.builder()
+                                .queueUrl(activityLogQueueUrl())
+                                .attributeNames(
+                                        QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES,
+                                        QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES_NOT_VISIBLE)
+                                .build())
+                        .attributes();
+                assertThat(attributes.get(QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES)).isEqualTo("0");
+                assertThat(attributes.get(QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES_NOT_VISIBLE))
+                        .isEqualTo("0");
+            });
+        }
+
+        var storedLog = activityLogRepository.findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey);
+        assertThat(storedLog).isPresent();
+        assertThat(storedLog.get().getSource()).isEqualTo(ActivityLogSource.DEVICE);
+        assertThat(storedLog.get().getActivityId()).isEqualTo(UUID.fromString(activityId));
+        assertThat(activityLogRepository.findAllByTenantIdAndActivityIdAndUserIdOrderByLoggedForDescCreatedAtDesc(
+                        tenantId, UUID.fromString(activityId), userId))
+                .hasSize(1);
+    }
+
+    private static synchronized String activityLogQueueUrl() {
+        if (activityLogQueueUrl == null) {
+            try (SqsClient sqsClient = localSqsClient()) {
+                activityLogQueueUrl = sqsClient.createQueue(CreateQueueRequest.builder()
+                                .queueName("activity-log-requests")
+                                .build())
+                        .queueUrl();
+            }
+        }
+        return activityLogQueueUrl;
+    }
+
+    private static SqsClient localSqsClient() {
+        return SqsClient.builder()
+                .endpointOverride(LOCALSTACK.getEndpointOverride(LocalStackContainer.Service.SQS))
+                .region(Region.of(LOCALSTACK.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(
+                        AwsBasicCredentials.create(LOCALSTACK.getAccessKey(), LOCALSTACK.getSecretKey())))
+                .build();
     }
 
     private String token(UUID userId, UUID tenantId) {
