@@ -187,9 +187,9 @@ public class ActivityService {
     }
 
     private static String validateIdempotencyKey(String key) {
-        if (key == null || key.isBlank() || key.length() > 200) {
+        if (key == null || key.isBlank() || key.length() > 207) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Idempotency-Key must contain 1 to 200 non-whitespace characters.");
+                    HttpStatus.BAD_REQUEST, "Idempotency-Key must contain 1 to 207 non-whitespace characters.");
         }
         return key.trim();
     }

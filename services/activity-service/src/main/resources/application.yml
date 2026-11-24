@@ -20,3 +20,5 @@ habitloop:
     public-paths:
       - /v3/api-docs/**
       - /swagger-ui/**
+  queues:
+    activity-log-requests: ${ACTIVITY_LOG_REQUESTS_QUEUE:activity-log-requests}

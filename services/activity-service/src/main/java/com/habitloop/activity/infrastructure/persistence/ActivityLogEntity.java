@@ -41,7 +41,7 @@ public class ActivityLogEntity {
     @Column(nullable = false, length = 10)
     private ActivityLogSource source;
 
-    @Column(name = "idempotency_key", nullable = false, length = 200)
+    @Column(name = "idempotency_key", nullable = false, length = 207)
     private String idempotencyKey;
 
     @Column(name = "created_at", nullable = false)
