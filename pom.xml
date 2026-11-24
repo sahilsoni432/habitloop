@@ -12,6 +12,7 @@
 
     <modules>
         <module>libs/common</module>
+        <module>lambdas/event-normalizer</module>
         <module>services/user-service</module>
         <module>services/activity-service</module>
         <module>services/challenge-service</module>
@@ -48,6 +49,13 @@
                 <groupId>software.amazon.awssdk</groupId>
                 <artifactId>bom</artifactId>
                 <version>${aws-sdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.awspring.cloud</groupId>
+                <artifactId>spring-cloud-aws-dependencies</artifactId>
+                <version>3.2.1</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
