@@ -1,0 +1,15 @@
+# HabitLoop
+
+HabitLoop is a multi-tenant habit and community-challenge platform with wearable and partner integrations.
+
+## Repository
+
+The shared Java foundation lives in `libs/common`. Service, frontend, infrastructure, and documentation areas are scaffolded for later milestones.
+
+## Build
+
+Requirements: Java 21 and Maven 3.9 or later.
+
+```shell
+mvn -q verify
+```
