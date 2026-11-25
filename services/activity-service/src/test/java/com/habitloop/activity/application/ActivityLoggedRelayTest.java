@@ -1,5 +1,6 @@
 package com.habitloop.activity.application;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -7,6 +8,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -49,6 +51,8 @@ class ActivityLoggedRelayTest {
                 userId,
                 ActivityLogStatus.DONE,
                 LocalDate.parse("2026-11-25"),
+                Instant.parse("2026-11-24T20:00:00Z"),
+                "Asia/Kolkata",
                 ActivityLogSource.UI,
                 "first");
         ActivityLogEntity successfulLog = new ActivityLogEntity(
@@ -57,6 +61,8 @@ class ActivityLoggedRelayTest {
                 userId,
                 ActivityLogStatus.DONE,
                 LocalDate.parse("2026-11-25"),
+                Instant.parse("2026-11-24T20:00:00Z"),
+                "Asia/Kolkata",
                 ActivityLogSource.UI,
                 "second");
         when(activityLogRepository
@@ -73,7 +79,18 @@ class ActivityLoggedRelayTest {
                 publicationMarker);
         relay.relayUnpublishedLogs();
 
-        verify(domainEventPublisher, times(2)).publish(any(EventEnvelope.class));
+        org.mockito.ArgumentCaptor<EventEnvelope> eventCaptor =
+                org.mockito.ArgumentCaptor.forClass(EventEnvelope.class);
+        verify(domainEventPublisher, times(2)).publish(eventCaptor.capture());
+        assertThat(eventCaptor.getAllValues().get(1).payload())
+                .isEqualTo(new ActivityLoggedPayload(
+                        activity.getId(),
+                        successfulLog.getId(),
+                        ActivityLogStatus.DONE,
+                        LocalDate.parse("2026-11-25"),
+                        Instant.parse("2026-11-24T20:00:00Z"),
+                        "Asia/Kolkata",
+                        ActivityLogSource.UI));
         verify(publicationMarker, never()).markPublished(failedLog.getId());
         verify(publicationMarker).markPublished(successfulLog.getId());
     }

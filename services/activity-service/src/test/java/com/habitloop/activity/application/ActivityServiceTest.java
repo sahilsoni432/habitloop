@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Optional;
@@ -60,6 +61,8 @@ class ActivityServiceTest {
                 USER_ID,
                 ActivityLogStatus.DONE,
                 LocalDate.parse("2026-11-25"),
+                Instant.parse("2026-11-25T10:00:00Z"),
+                "UTC",
                 ActivityLogSource.UI,
                 "request-1");
         when(activityRepository.findByIdAndTenantIdAndUserIdAndDeletedAtIsNull(
@@ -79,7 +82,8 @@ class ActivityServiceTest {
         assertThat(result.created()).isFalse();
         assertThat(result.log().status()).isEqualTo(ActivityLogStatus.DONE);
         assertThat(result.log().idempotencyKey()).isEqualTo("request-1");
-        verify(activityLogWriter, never()).create(any(), any(), any(), any(), any(), any(), any());
+        verify(activityLogWriter, never()).create(
+                any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -90,6 +94,8 @@ class ActivityServiceTest {
                 USER_ID,
                 ActivityLogStatus.DONE,
                 LocalDate.parse("2026-11-25"),
+                Instant.parse("2026-11-25T10:00:00Z"),
+                "UTC",
                 ActivityLogSource.UI,
                 "request-race");
         when(activityRepository.findByIdAndTenantIdAndUserIdAndDeletedAtIsNull(
@@ -98,13 +104,15 @@ class ActivityServiceTest {
         when(activityLogRepository.findByTenantIdAndIdempotencyKey(TENANT_ID, "request-race"))
                 .thenReturn(Optional.empty(), Optional.of(existing));
         when(activityLogWriter.create(
-                        TENANT_ID,
-                        USER_ID,
-                        activity.getId(),
-                        ActivityLogStatus.DONE,
-                        LocalDate.parse("2026-11-25"),
-                        ActivityLogSource.UI,
-                        "request-race"))
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any()))
                 .thenThrow(new DataIntegrityViolationException("duplicate key"));
 
         ActivityLogResult result = activityService.createLog(
@@ -117,6 +125,33 @@ class ActivityServiceTest {
 
         assertThat(result.created()).isFalse();
         assertThat(result.log().idempotencyKey()).isEqualTo("request-race");
+    }
+
+    @Test
+    void deviceLogUsesActivityTimezoneDateAndPreservesOccurrenceInstant() {
+        Instant occurredAt = Instant.parse("2026-11-24T20:00:00Z");
+        activity = new ActivityEntity(
+                TENANT_ID, USER_ID, "Walk", null, ActivityFrequency.DAILY, "", LocalTime.NOON, "Asia/Kolkata");
+        when(activityRepository.findByIdAndTenantIdAndUserIdAndDeletedAtIsNull(
+                        activity.getId(), TENANT_ID, USER_ID))
+                .thenReturn(Optional.of(activity));
+        when(activityLogRepository.findByTenantIdAndIdempotencyKey(TENANT_ID, "device:event-1"))
+                .thenReturn(Optional.empty());
+
+        ActivityLogResult result = activityService.createDeviceLog(
+                TENANT_ID, USER_ID, activity.getId().toString(), ActivityLogStatus.DONE, occurredAt, "device:event-1");
+
+        assertThat(result.created()).isTrue();
+        verify(activityLogWriter).create(
+                TENANT_ID,
+                USER_ID,
+                activity.getId(),
+                ActivityLogStatus.DONE,
+                LocalDate.parse("2026-11-25"),
+                occurredAt,
+                "Asia/Kolkata",
+                ActivityLogSource.DEVICE,
+                "device:event-1");
     }
 
     @Test

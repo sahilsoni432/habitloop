@@ -181,6 +181,10 @@ class ActivityServiceApplicationIT {
                         UUID.fromString(firstLogId),
                         ActivityLogStatus.DONE,
                         LocalDate.parse("2026-11-25"),
+                        activityLogRepository.findByTenantIdAndIdempotencyKey(tenantId, "integration-key")
+                                .orElseThrow()
+                                .getOccurredAt(),
+                        "UTC",
                         ActivityLogSource.UI));
 
         mockMvc.perform(delete("/api/activities/{id}", activityId)
@@ -275,7 +279,7 @@ class ActivityServiceApplicationIT {
                                   "frequency": "DAILY",
                                   "daysOfWeek": [],
                                   "preferredTime": "08:00:00",
-                                  "timezone": "UTC"
+                                  "timezone": "Asia/Kolkata"
                                 }
                                 """))
                 .andExpect(status().isCreated())
@@ -291,7 +295,7 @@ class ActivityServiceApplicationIT {
                   "detail-type": "ActivityLogRequested",
                   "source": "habitloop.event-normalizer",
                   "account": "000000000000",
-                  "time": "2026-11-25T01:45:00Z",
+                  "time": "2026-11-24T20:00:00Z",
                   "region": "us-east-1",
                   "resources": [],
                   "detail": {
@@ -300,12 +304,12 @@ class ActivityServiceApplicationIT {
                     "version": 1,
                     "tenantId": "%s",
                     "userId": "%s",
-                    "occurredAt": "2026-11-25T01:45:00Z",
+                    "occurredAt": "2026-11-24T20:00:00Z",
                     "source": "habitloop.event-normalizer",
                     "payload": {
                       "activityId": "%s",
                       "status": "DONE",
-                      "loggedFor": "2026-11-25",
+                      "loggedFor": "2026-11-24",
                       "source": "DEVICE",
                       "idempotencyKey": "%s",
                       "provider": "FITBIT",
@@ -353,9 +357,24 @@ class ActivityServiceApplicationIT {
         assertThat(storedLog).isPresent();
         assertThat(storedLog.get().getSource()).isEqualTo(ActivityLogSource.DEVICE);
         assertThat(storedLog.get().getActivityId()).isEqualTo(UUID.fromString(activityId));
+        assertThat(storedLog.get().getLoggedFor()).isEqualTo(LocalDate.parse("2026-11-25"));
+        assertThat(storedLog.get().getOccurredAt()).isEqualTo(Instant.parse("2026-11-24T20:00:00Z"));
+        assertThat(storedLog.get().getTimezone()).isEqualTo("Asia/Kolkata");
         assertThat(activityLogRepository.findAllByTenantIdAndActivityIdAndUserIdOrderByLoggedForDescCreatedAtDesc(
                         tenantId, UUID.fromString(activityId), userId))
                 .hasSize(1);
+        org.mockito.ArgumentCaptor<EventEnvelope> eventCaptor =
+                org.mockito.ArgumentCaptor.forClass(EventEnvelope.class);
+        verify(domainEventPublisher, times(1)).publish(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().payload())
+                .isEqualTo(new ActivityLoggedPayload(
+                        UUID.fromString(activityId),
+                        storedLog.get().getId(),
+                        ActivityLogStatus.DONE,
+                        LocalDate.parse("2026-11-25"),
+                        Instant.parse("2026-11-24T20:00:00Z"),
+                        "Asia/Kolkata",
+                        ActivityLogSource.DEVICE));
     }
 
     private static synchronized String activityLogQueueUrl() {
