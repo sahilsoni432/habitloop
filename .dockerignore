@@ -1,0 +1,12 @@
+.git
+.github
+**/target
+**/node_modules
+**/.svelte-kit
+**/build
+**/dist
+**/.terraform
+**/*.tfstate
+**/*.tfstate.*
+**/.env
+**/.env.*
