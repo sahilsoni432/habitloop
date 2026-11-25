@@ -1,0 +1,29 @@
+{
+  "activity": {
+    "id": "55555555-5555-5555-5555-555555555555",
+    "frequency": "DAILY",
+    "daysOfWeek": [1, 2, 3, 4, 5, 6, 7],
+    "preferredTime": "12:00:00",
+    "timezone": "UTC",
+    "status": "ACTIVE"
+  },
+  "summary": null,
+  "timing": {
+    "hourCounts": {"23": 2, "0": 3},
+    "timezone": "UTC"
+  },
+  "expected": [
+    {
+      "type": "TIMING",
+      "proposed": {
+        "frequency": "DAILY",
+        "daysOfWeek": [1, 2, 3, 4, 5, 6, 7],
+        "preferredTime": "23:00:00",
+        "timezone": "UTC"
+      },
+      "reason": "Completed logs peak from 23:00 to 01:00 (5 samples), at least one hour from your preferred time.",
+      "confidence": 0.7,
+      "source": "RULES"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "activity": {
+    "id": "11111111-1111-1111-1111-111111111111",
+    "frequency": "WEEKLY",
+    "daysOfWeek": [1],
+    "preferredTime": "18:00:00",
+    "timezone": "America/Los_Angeles",
+    "status": "ACTIVE"
+  },
+  "summary": {
+    "activityId": "11111111-1111-1111-1111-111111111111",
+    "done": 9,
+    "missed": 1,
+    "completionRate": 0.9,
+    "currentStreak": 9,
+    "longestStreak": 9
+  },
+  "timing": {
+    "hourCounts": {"8": 2, "9": 3},
+    "timezone": "America/Los_Angeles"
+  },
+  "expected": [
+    {
+      "type": "TIMING",
+      "proposed": {
+        "frequency": "WEEKLY",
+        "daysOfWeek": [1],
+        "preferredTime": "08:00:00",
+        "timezone": "America/Los_Angeles"
+      },
+      "reason": "Completed logs peak from 08:00 to 10:00 (5 samples), at least one hour from your preferred time.",
+      "confidence": 0.7,
+      "source": "RULES"
+    },
+    {
+      "type": "FREQUENCY",
+      "proposed": {
+        "frequency": "WEEKLY",
+        "daysOfWeek": [1, 2],
+        "preferredTime": "18:00:00",
+        "timezone": "America/Los_Angeles"
+      },
+      "reason": "Completion is 90% with a 9-day streak; add one day to your schedule.",
+      "confidence": 0.7,
+      "source": "RULES"
+    }
+  ]
+}

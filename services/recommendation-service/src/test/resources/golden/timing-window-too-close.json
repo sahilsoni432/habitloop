@@ -1,0 +1,16 @@
+{
+  "activity": {
+    "id": "44444444-4444-4444-4444-444444444444",
+    "frequency": "DAILY",
+    "daysOfWeek": [1, 2, 3, 4, 5, 6, 7],
+    "preferredTime": "09:45:00",
+    "timezone": "UTC",
+    "status": "ACTIVE"
+  },
+  "summary": null,
+  "timing": {
+    "hourCounts": {"9": 2, "10": 1},
+    "timezone": "UTC"
+  },
+  "expected": []
+}
