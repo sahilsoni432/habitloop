@@ -8,7 +8,7 @@ import {
 	parseIntegrationLinkForm
 } from './community';
 
-describe('milestone helpers', () => {
+describe('community helpers', () => {
 	it('parses valid challenge details and rejects invalid date ranges', () => {
 		const formData = new FormData();
 		formData.set('name', 'Walk together');

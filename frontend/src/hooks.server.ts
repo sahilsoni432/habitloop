@@ -12,8 +12,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const pathname = event.url.pathname;
 	const isOnboarding = pathname === '/onboarding' || pathname.startsWith('/onboarding/');
 	const isStaticAsset = pathname.startsWith('/_app/') || pathname === '/favicon.svg';
+	const isHealthCheck = pathname === '/healthz';
 
-	if (!isOnboarding && !isStaticAsset && !event.locals.session) {
+	if (!isOnboarding && !isStaticAsset && !isHealthCheck && !event.locals.session) {
 		redirect(303, '/onboarding');
 	}
 
