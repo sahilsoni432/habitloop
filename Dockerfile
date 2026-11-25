@@ -11,7 +11,8 @@ RUN \
     if [ "$MODULE" = "lambdas/event-normalizer" ]; then \
       cp "$MODULE"/target/*-shaded.jar /tmp/app.jar; \
     else \
-      cp "$MODULE"/target/*.jar /tmp/app.jar; \
+      artifact="${MODULE##*/}"; \
+      cp "$MODULE"/target/"$artifact"-*.jar /tmp/app.jar; \
     fi
 
 FROM eclipse-temurin:21-jre-alpine
