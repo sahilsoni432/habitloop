@@ -5,7 +5,9 @@ export class HlChallengeCard extends LitElement {
 		challengeId: { type: String, attribute: 'challenge-id' },
 		title: { type: String },
 		description: { type: String },
-		participants: { type: Number }
+		participants: { type: Number },
+		actionLabel: { type: String, attribute: 'action-label' },
+		actionDisabled: { type: Boolean, attribute: 'action-disabled' }
 	};
 
 	static styles = css`
@@ -18,6 +20,8 @@ export class HlChallengeCard extends LitElement {
 	declare title: string;
 	declare description: string;
 	declare participants: number;
+	declare actionLabel: string;
+	declare actionDisabled: boolean;
 
 	constructor() {
 		super();
@@ -25,6 +29,8 @@ export class HlChallengeCard extends LitElement {
 		this.title = 'Challenge';
 		this.description = '';
 		this.participants = 0;
+		this.actionLabel = 'Join challenge';
+		this.actionDisabled = false;
 	}
 
 	render() {
@@ -33,7 +39,9 @@ export class HlChallengeCard extends LitElement {
 				<h2>${this.title}</h2>
 				<p>${this.description}</p>
 				<p>${this.participants} participants</p>
-				<button type="button" @click=${this.join}>Join challenge</button>
+				<button type="button" ?disabled=${this.actionDisabled} @click=${this.join}>
+					${this.actionLabel}
+				</button>
 			</article>
 		`;
 	}

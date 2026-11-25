@@ -4,7 +4,8 @@ export class HlPartnerTile extends LitElement {
 	static properties = {
 		partnerId: { type: String, attribute: 'partner-id' },
 		name: { type: String },
-		connected: { type: Boolean, reflect: true }
+		connected: { type: Boolean, reflect: true },
+		actionLabel: { type: String, attribute: 'action-label' }
 	};
 
 	static styles = css`
@@ -16,12 +17,14 @@ export class HlPartnerTile extends LitElement {
 	declare partnerId: string;
 	declare name: string;
 	declare connected: boolean;
+	declare actionLabel: string;
 
 	constructor() {
 		super();
 		this.partnerId = '';
 		this.name = 'Partner';
 		this.connected = false;
+		this.actionLabel = 'Connect partner';
 	}
 
 	render() {
@@ -29,9 +32,7 @@ export class HlPartnerTile extends LitElement {
 			<article>
 				<h2>${this.name}</h2>
 				<p>${this.connected ? 'Connected' : 'Not connected'}</p>
-				<button type="button" @click=${this.connect}>
-					${this.connected ? 'Manage connection' : 'Connect partner'}
-				</button>
+				<button type="button" @click=${this.connect}>${this.actionLabel}</button>
 			</article>
 		`;
 	}

@@ -28,12 +28,15 @@ declare global {
 				title?: string;
 				description?: string;
 				participants?: number;
+				'action-label'?: string;
+				'action-disabled'?: boolean;
 				'onchallenge-join'?: (event: CustomEvent<{ challengeId: string }>) => void;
 			};
 			'hl-partner-tile': {
 				'partner-id'?: string;
 				name?: string;
 				connected?: boolean;
+				'action-label'?: string;
 				'onpartner-connect'?: (event: CustomEvent<{ partnerId: string }>) => void;
 			};
 			'hl-chart-widget': {
@@ -64,12 +67,15 @@ declare global {
 				title?: string;
 				description?: string;
 				participants?: number;
+				'action-label'?: string;
+				'action-disabled'?: boolean;
 				'onchallenge-join'?: (event: CustomEvent<{ challengeId: string }>) => void;
 			};
 			'hl-partner-tile': {
 				'partner-id'?: string;
 				name?: string;
 				connected?: boolean;
+				'action-label'?: string;
 				'onpartner-connect'?: (event: CustomEvent<{ partnerId: string }>) => void;
 			};
 			'hl-chart-widget': {
