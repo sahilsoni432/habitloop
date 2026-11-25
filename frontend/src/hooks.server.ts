@@ -1,0 +1,21 @@
+import { redirect, type Handle } from '@sveltejs/kit';
+import { decodeSession } from '$lib/server/session';
+
+export const handle: Handle = async ({ event, resolve }) => {
+	const token = event.cookies.get('hl_token');
+	event.locals.session = token ? decodeSession(token) : null;
+
+	if (token && !event.locals.session) {
+		event.cookies.delete('hl_token', { path: '/' });
+	}
+
+	const pathname = event.url.pathname;
+	const isOnboarding = pathname === '/onboarding' || pathname.startsWith('/onboarding/');
+	const isStaticAsset = pathname.startsWith('/_app/') || pathname === '/favicon.svg';
+
+	if (!isOnboarding && !isStaticAsset && !event.locals.session) {
+		redirect(303, '/onboarding');
+	}
+
+	return resolve(event);
+};
