@@ -3,6 +3,8 @@ set -euo pipefail
 
 BASE_URL="${HABITLOOP_BASE_URL:-http://localhost:8080}"
 BASE_URL="${BASE_URL%/}"
+WEB_URL="${HABITLOOP_WEB_URL:-http://localhost:3000}"
+WEB_URL="${WEB_URL%/}"
 RUN_ID="$(date -u +%s)-$$"
 TODAY="$(date -u +%F)"
 UTC_HOUR="$(date -u +%H)"
@@ -21,6 +23,12 @@ fail() {
     fi
     exit 1
 }
+
+for path in /healthz /onboarding; do
+    status="$(curl --silent --show-error --output "$BODY_FILE" --write-out '%{http_code}' "$WEB_URL$path")" ||
+        fail "GET $WEB_URL$path failed"
+    [[ "$status" == "200" ]] || fail "GET $WEB_URL$path returned HTTP $status"
+done
 
 request() {
     local method="$1"

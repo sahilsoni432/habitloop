@@ -25,5 +25,6 @@ docker compose up -d --build
 bash scripts/smoke.sh
 ```
 
-The gateway is available at `http://localhost:8080`. Swagger UI is published
-on ports 8081–8086, and the local AWS services are available on port 4566.
+Open the frontend at `http://localhost:3000`. The gateway is available at
+`http://localhost:8080`. Swagger UI is published on ports 8081–8086, and the
+local AWS services are available on port 4566.
