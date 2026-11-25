@@ -15,6 +15,12 @@ declare global {
 				completed?: number;
 				target?: number;
 				streak?: number;
+				done?: number;
+				missed?: number;
+				completionRate?: number;
+				currentStreak?: number;
+				longestStreak?: number;
+				schedule?: string;
 				'onactivity-log'?: (event: CustomEvent<Record<string, never>>) => void;
 			};
 			'hl-challenge-card': {
@@ -45,6 +51,12 @@ declare global {
 				completed?: number;
 				target?: number;
 				streak?: number;
+				done?: number;
+				missed?: number;
+				completionRate?: number;
+				currentStreak?: number;
+				longestStreak?: number;
+				schedule?: string;
 				'onactivity-log'?: (event: CustomEvent<Record<string, never>>) => void;
 			};
 			'hl-challenge-card': {

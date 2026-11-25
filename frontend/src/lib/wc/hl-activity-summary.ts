@@ -5,7 +5,13 @@ export class HlActivitySummary extends LitElement {
 		heading: { type: String },
 		completed: { type: Number },
 		target: { type: Number },
-		streak: { type: Number }
+		streak: { type: Number },
+		done: { type: Number },
+		missed: { type: Number },
+		completionRate: { type: Number },
+		currentStreak: { type: Number },
+		longestStreak: { type: Number },
+		schedule: { type: String }
 	};
 
 	static styles = css`
@@ -19,6 +25,12 @@ export class HlActivitySummary extends LitElement {
 	declare completed: number;
 	declare target: number;
 	declare streak: number;
+	declare done: number;
+	declare missed: number;
+	declare completionRate: number;
+	declare currentStreak: number;
+	declare longestStreak: number;
+	declare schedule: string;
 
 	constructor() {
 		super();
@@ -26,14 +38,22 @@ export class HlActivitySummary extends LitElement {
 		this.completed = 0;
 		this.target = 0;
 		this.streak = 0;
+		this.done = 0;
+		this.missed = 0;
+		this.completionRate = 0;
+		this.currentStreak = 0;
+		this.longestStreak = 0;
+		this.schedule = 'No schedule';
 	}
 
 	render() {
 		return html`
 			<article>
 				<h2>${this.heading}</h2>
-				<p>${this.completed} of ${this.target} habits completed today</p>
-				<p>${this.streak} day streak</p>
+				<p>${this.done} done | ${this.missed} missed</p>
+				<p>${Math.round(this.completionRate * 100)}% completion</p>
+				<p>${this.currentStreak} day current streak | ${this.longestStreak} day longest streak</p>
+				<p>Schedule: ${this.schedule}</p>
 				<button type="button" @click=${this.logActivity}>Log activity</button>
 			</article>
 		`;
