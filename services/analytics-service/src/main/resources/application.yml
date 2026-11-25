@@ -1,0 +1,20 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: analytics-service
+  cloud:
+    aws:
+      region:
+        static: ${AWS_REGION:us-east-1}
+
+habitloop:
+  analytics:
+    table: ${ANALYTICS_TABLE:habitloop-analytics}
+  queues:
+    analytics-events: ${ANALYTICS_EVENTS_QUEUE:analytics-events}
+  security:
+    public-paths:
+      - /v3/api-docs/**
+      - /swagger-ui/**
