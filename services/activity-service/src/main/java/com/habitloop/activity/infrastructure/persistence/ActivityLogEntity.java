@@ -37,6 +37,12 @@ public class ActivityLogEntity {
     @Column(name = "logged_for", nullable = false)
     private LocalDate loggedFor;
 
+    @Column(name = "occurred_at", nullable = false)
+    private Instant occurredAt;
+
+    @Column(nullable = false, length = 100)
+    private String timezone;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private ActivityLogSource source;
@@ -59,6 +65,8 @@ public class ActivityLogEntity {
             UUID userId,
             ActivityLogStatus status,
             LocalDate loggedFor,
+            Instant occurredAt,
+            String timezone,
             ActivityLogSource source,
             String idempotencyKey) {
         this.id = UUID.randomUUID();
@@ -67,6 +75,8 @@ public class ActivityLogEntity {
         this.userId = userId;
         this.status = status;
         this.loggedFor = loggedFor;
+        this.occurredAt = occurredAt;
+        this.timezone = timezone;
         this.source = source;
         this.idempotencyKey = idempotencyKey;
     }
@@ -98,6 +108,14 @@ public class ActivityLogEntity {
 
     public LocalDate getLoggedFor() {
         return loggedFor;
+    }
+
+    public Instant getOccurredAt() {
+        return occurredAt;
+    }
+
+    public String getTimezone() {
+        return timezone;
     }
 
     public ActivityLogSource getSource() {

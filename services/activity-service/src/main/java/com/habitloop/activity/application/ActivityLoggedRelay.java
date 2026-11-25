@@ -41,6 +41,8 @@ public class ActivityLoggedRelay {
                         log.getId(),
                         log.getStatus(),
                         log.getLoggedFor(),
+                        log.getOccurredAt(),
+                        log.getTimezone(),
                         log.getSource()));
                 publicationMarker.markPublished(log.getId());
             } catch (RuntimeException exception) {

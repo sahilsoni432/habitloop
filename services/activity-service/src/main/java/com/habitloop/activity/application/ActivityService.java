@@ -1,6 +1,8 @@
 package com.habitloop.activity.application;
 
 import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
@@ -9,6 +11,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.habitloop.activity.domain.ActivityFrequency;
+import com.habitloop.activity.domain.ActivityLogSource;
+import com.habitloop.activity.domain.ActivityLogStatus;
 import com.habitloop.activity.infrastructure.persistence.ActivityEntity;
 import com.habitloop.activity.infrastructure.persistence.ActivityLogEntity;
 import com.habitloop.activity.infrastructure.persistence.ActivityLogRepository;
@@ -111,6 +115,44 @@ public class ActivityService {
             CreateActivityLogRequest request,
             String idempotencyKey) {
         ActivityEntity activity = findActivity(tenantId, userId, activityId);
+        return createLog(
+                activity,
+                userId,
+                request.status(),
+                request.loggedFor(),
+                Instant.now(),
+                request.source(),
+                idempotencyKey);
+    }
+
+    public ActivityLogResult createDeviceLog(
+            UUID tenantId,
+            UUID userId,
+            String activityId,
+            ActivityLogStatus status,
+            Instant occurredAt,
+            String idempotencyKey) {
+        ActivityEntity activity = findActivity(tenantId, userId, activityId);
+        LocalDate loggedFor = occurredAt.atZone(ZoneId.of(activity.getTimezone())).toLocalDate();
+        return createLog(
+                activity,
+                userId,
+                status,
+                loggedFor,
+                occurredAt,
+                ActivityLogSource.DEVICE,
+                idempotencyKey);
+    }
+
+    private ActivityLogResult createLog(
+            ActivityEntity activity,
+            UUID userId,
+            ActivityLogStatus status,
+            LocalDate loggedFor,
+            Instant occurredAt,
+            ActivityLogSource source,
+            String idempotencyKey) {
+        UUID tenantId = activity.getTenantId();
         String key = validateIdempotencyKey(idempotencyKey);
         Optional<ActivityLogEntity> existing =
                 activityLogRepository.findByTenantIdAndIdempotencyKey(tenantId, key);
@@ -123,9 +165,11 @@ public class ActivityService {
                     tenantId,
                     userId,
                     activity.getId(),
-                    request.status(),
-                    request.loggedFor(),
-                    request.source(),
+                    status,
+                    loggedFor,
+                    occurredAt,
+                    activity.getTimezone(),
+                    source,
                     key);
             return new ActivityLogResult(log, true);
         } catch (DataIntegrityViolationException exception) {

@@ -1,5 +1,6 @@
 package com.habitloop.activity.application;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -13,5 +14,7 @@ public record ActivityLogCreated(
         UUID logId,
         ActivityLogStatus status,
         LocalDate loggedFor,
+        Instant occurredAt,
+        String timezone,
         ActivityLogSource source) {
 }

@@ -1,6 +1,8 @@
 package com.habitloop.activity.application;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import com.habitloop.activity.domain.ActivityLogSource;
@@ -32,10 +34,13 @@ public class ActivityLogWriter {
             UUID activityId,
             ActivityLogStatus status,
             LocalDate loggedFor,
+            Instant occurredAt,
+            String timezone,
             ActivityLogSource source,
             String idempotencyKey) {
+        Instant persistedOccurredAt = occurredAt.truncatedTo(ChronoUnit.MICROS);
         ActivityLogEntity log = activityLogRepository.saveAndFlush(new ActivityLogEntity(
-                tenantId, activityId, userId, status, loggedFor, source, idempotencyKey));
+                tenantId, activityId, userId, status, loggedFor, persistedOccurredAt, timezone, source, idempotencyKey));
         applicationEventPublisher.publishEvent(new ActivityLogCreated(
                 log.getTenantId(),
                 log.getUserId(),
@@ -43,6 +48,8 @@ public class ActivityLogWriter {
                 log.getId(),
                 log.getStatus(),
                 log.getLoggedFor(),
+                log.getOccurredAt(),
+                log.getTimezone(),
                 log.getSource()));
         return ActivityService.toResponse(log);
     }

@@ -21,6 +21,8 @@ public class ActivityLoggedPublisher {
                 event.logId(),
                 event.status(),
                 event.loggedFor(),
+                event.occurredAt(),
+                event.timezone(),
                 event.source());
         domainEventPublisher.publish(new EventEnvelope(
                 event.logId(),

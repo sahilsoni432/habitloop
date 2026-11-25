@@ -3,11 +3,9 @@ package com.habitloop.activity.infrastructure.messaging;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.habitloop.activity.application.ActivityService;
-import com.habitloop.activity.application.CreateActivityLogRequest;
-import com.habitloop.activity.domain.ActivityLogSource;
 import com.habitloop.activity.domain.ActivityLogStatus;
 import java.io.IOException;
-import java.time.LocalDate;
+import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,11 +41,12 @@ public class ActivityLogRequestedListener {
         }
 
         try {
-            activityService.createLog(
+            activityService.createDeviceLog(
                     event.tenantId(),
                     event.userId(),
                     event.activityId().toString(),
-                    new CreateActivityLogRequest(event.status(), event.loggedFor(), ActivityLogSource.DEVICE),
+                    event.status(),
+                    event.occurredAt(),
                     event.idempotencyKey());
         } catch (ResponseStatusException exception) {
             if (exception.getStatusCode() == HttpStatus.NOT_FOUND) {
@@ -67,6 +66,12 @@ public class ActivityLogRequestedListener {
         }
         UUID tenantId = uuid(envelope.path("tenantId"), "tenantId");
         UUID userId = uuid(envelope.path("userId"), "userId");
+        Instant occurredAt;
+        try {
+            occurredAt = Instant.parse(requiredText(envelope.path("occurredAt"), "occurredAt"));
+        } catch (RuntimeException exception) {
+            throw new IllegalArgumentException("ActivityLogRequested occurredAt must be an ISO instant.", exception);
+        }
         JsonNode payload = envelope.path("payload");
         UUID activityId = uuid(payload.path("activityId"), "activityId");
         ActivityLogStatus status = enumValue(payload.path("status"), ActivityLogStatus.class, "status");
@@ -80,13 +85,7 @@ public class ActivityLogRequestedListener {
         if (idempotencyKey.isBlank() || !idempotencyKey.startsWith("device:")) {
             throw new IllegalArgumentException("ActivityLogRequested needs a device idempotency key.");
         }
-        LocalDate loggedFor;
-        try {
-            loggedFor = LocalDate.parse(payload.path("loggedFor").asText());
-        } catch (RuntimeException exception) {
-            throw new IllegalArgumentException("ActivityLogRequested loggedFor must be an ISO date.", exception);
-        }
-        return new ActivityLogRequest(tenantId, userId, activityId, status, loggedFor, idempotencyKey);
+        return new ActivityLogRequest(tenantId, userId, activityId, status, occurredAt, idempotencyKey);
     }
 
     private static UUID uuid(JsonNode node, String field) {
@@ -117,6 +116,6 @@ public class ActivityLogRequestedListener {
             UUID userId,
             UUID activityId,
             ActivityLogStatus status,
-            LocalDate loggedFor,
+            Instant occurredAt,
             String idempotencyKey) {}
 }
