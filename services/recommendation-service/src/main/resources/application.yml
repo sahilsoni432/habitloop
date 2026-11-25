@@ -1,0 +1,29 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: recommendation-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/habitloop_recommendation}
+    username: ${DB_USER:habitloop}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+habitloop:
+  activity-service:
+    url: ${ACTIVITY_SERVICE_URL:http://localhost:8082}
+  analytics-service:
+    url: ${ANALYTICS_SERVICE_URL:http://localhost:8085}
+  recommendations:
+    llm:
+      enabled: false
+  security:
+    public-paths:
+      - /v3/api-docs/**
+      - /swagger-ui/**
