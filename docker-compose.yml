@@ -1,0 +1,242 @@
+name: habitloop
+
+x-common-environment: &common-environment
+  HABITLOOP_JWT_SECRET: ${HABITLOOP_JWT_SECRET:?Copy .env.example to .env and configure HABITLOOP_JWT_SECRET}
+  DB_USER: ${DB_USER:?Copy .env.example to .env and configure DB_USER}
+  DB_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env and configure DB_PASSWORD}
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  SPRING_CLOUD_AWS_ENDPOINT: http://localstack:4566
+  HABITLOOP_EVENTS_ENDPOINT_OVERRIDE: http://localstack:4566
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:?Copy .env.example to .env and configure DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env and configure DB_PASSWORD}
+    volumes:
+      - habitloop-postgres-data:/var/lib/postgresql/data
+      - ./infra/local/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  localstack:
+    image: localstack/localstack:3.8.1
+    environment:
+      SERVICES: sqs,events,dynamodb
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      LOCALSTACK_HOST: localstack
+      SQS_ENDPOINT_STRATEGY: path
+    ports:
+      - "4566:4566"
+    volumes:
+      - ./infra/local/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c 'import json,sys,urllib.request;
+          d=json.load(urllib.request.urlopen("http://localhost:4566/_localstack/init/ready",timeout=3));
+          ready=[item for item in d.get("scripts",[]) if isinstance(item,dict) and item.get("stage")=="READY"];
+          sys.exit(0 if d.get("completed") is True and ready and all(item.get("state")=="SUCCESSFUL" for item in ready) else 1)'
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  user-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: services/user-service
+    environment:
+      <<: *common-environment
+      DB_URL: jdbc:postgresql://postgres:5432/habitloop_user
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8081/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 90s
+
+  activity-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: services/activity-service
+    environment:
+      <<: *common-environment
+      DB_URL: jdbc:postgresql://postgres:5432/habitloop_activity
+      ACTIVITY_LOG_REQUESTS_QUEUE: activity-log-requests
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    ports:
+      - "8082:8082"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8082/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 90s
+
+  challenge-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: services/challenge-service
+    environment:
+      <<: *common-environment
+      DB_URL: jdbc:postgresql://postgres:5432/habitloop_challenge
+      ACTIVITY_SERVICE_URL: http://activity-service:8082
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8083/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 90s
+
+  integration-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: services/integration-service
+    environment:
+      <<: *common-environment
+      DB_URL: jdbc:postgresql://postgres:5432/habitloop_integration
+      ACTIVITY_SERVICE_URL: http://activity-service:8082
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    ports:
+      - "8084:8084"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8084/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 90s
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: services/analytics-service
+    environment:
+      <<: *common-environment
+      ANALYTICS_EVENTS_QUEUE: analytics-events
+      ANALYTICS_TABLE: habitloop-analytics
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    ports:
+      - "8085:8085"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8085/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 90s
+
+  recommendation-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: services/recommendation-service
+    environment:
+      <<: *common-environment
+      DB_URL: jdbc:postgresql://postgres:5432/habitloop_recommendation
+      ACTIVITY_SERVICE_URL: http://activity-service:8082
+      ANALYTICS_SERVICE_URL: http://analytics-service:8085
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    ports:
+      - "8086:8086"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8086/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 90s
+
+  event-normalizer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: lambdas/event-normalizer
+    environment:
+      <<: *common-environment
+      NORMALIZER_QUEUE_URL: http://localstack:4566/000000000000/normalizer-events
+      AWS_ENDPOINT_URL: http://localstack:4566
+      EVENT_BUS_NAME: habitloop-bus
+    depends_on:
+      localstack:
+        condition: service_healthy
+    mem_limit: 256m
+
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      user-service:
+        condition: service_healthy
+      activity-service:
+        condition: service_healthy
+      challenge-service:
+        condition: service_healthy
+      integration-service:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
+      recommendation-service:
+        condition: service_healthy
+
+volumes:
+  habitloop-postgres-data:
