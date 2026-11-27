@@ -41,7 +41,11 @@ cleanup() {
 trap cleanup EXIT
 
 CONTAINER_ID="$(docker create "$IMAGE")"
-docker cp "${CONTAINER_ID}:/app/build/client/." "$TEMP_DIR/"
+DOCKER_CP_DEST="$TEMP_DIR"
+if command -v cygpath >/dev/null 2>&1; then
+  DOCKER_CP_DEST="$(cygpath -w "$TEMP_DIR")"
+fi
+MSYS_NO_PATHCONV=1 docker cp "${CONTAINER_ID}:/app/build/client/." "$DOCKER_CP_DEST/"
 aws s3 sync "$TEMP_DIR/" "s3://${BUCKET_NAME}/" \
   --region "$AWS_REGION" \
   --cache-control "public, max-age=31536000, immutable"
