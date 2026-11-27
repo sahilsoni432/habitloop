@@ -53,8 +53,11 @@ public class AnalyticsQueryService {
         return summaries;
     }
 
-    public List<DailyCount> trends(UUID tenantId, UUID userId, int days) {
-        List<Map<String, AttributeValue>> activities = activities(tenantId, userId);
+    public List<DailyCount> trends(UUID tenantId, UUID userId, int days, List<UUID> activityIds) {
+        Set<UUID> selectedActivityIds = activityIds == null ? null : new HashSet<>(activityIds);
+        List<Map<String, AttributeValue>> activities = activities(tenantId, userId).stream()
+                .filter(item -> selectedActivityIds == null || selectedActivityIds.contains(activityId(item)))
+                .toList();
         ZoneId timezone = activities.stream()
                 .filter(item -> text(item.get("updatedAt"), null) != null)
                 .max(Comparator.comparing(item -> Instant.parse(item.get("updatedAt").s())))

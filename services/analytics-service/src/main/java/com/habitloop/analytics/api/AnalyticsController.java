@@ -13,6 +13,7 @@ import com.habitloop.common.security.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,8 +44,10 @@ public class AnalyticsController {
 
     @Operation(summary = "Get daily activity counts over a date window of up to 90 days")
     @GetMapping("/trends")
-    public List<DailyCount> trends(@RequestParam(name = "days", defaultValue = "30") @Min(1) @Max(90) int days) {
-        return queryService.trends(tenantId(), userId(), days);
+    public List<DailyCount> trends(
+            @RequestParam(name = "days", defaultValue = "30") @Min(1) @Max(90) int days,
+            @RequestParam(name = "activityId", required = false) @Size(max = 100) List<UUID> activityIds) {
+        return queryService.trends(tenantId(), userId(), days, activityIds);
     }
 
     @Operation(summary = "Get completion hours and timezone for one of the authenticated user's activities")

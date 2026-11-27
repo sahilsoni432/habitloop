@@ -91,6 +91,15 @@ export interface TrendCount {
 	missed: number;
 }
 
+export function zeroTrendDays(timezone: string, instant: Date = new Date()): TrendCount[] {
+	const today = todayInTimezone(timezone, instant);
+	const [year, month, day] = today.split('-').map(Number);
+	return Array.from({ length: 14 }, (_, index) => {
+		const date = new Date(Date.UTC(year, month - 1, day - 13 + index)).toISOString().slice(0, 10);
+		return { date, done: 0, missed: 0 };
+	});
+}
+
 export function toChartData(trends: TrendCount[]): ChartDatum[] {
 	return [...trends]
 		.sort((left, right) => left.date.localeCompare(right.date))

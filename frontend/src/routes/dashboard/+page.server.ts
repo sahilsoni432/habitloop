@@ -4,6 +4,7 @@ import {
 	parseCreateActivityForm,
 	parseLogForm,
 	todayInTimezone,
+	zeroTrendDays,
 	type TrendCount
 } from '$lib/dashboard';
 import type { PageServerLoad } from './$types';
@@ -51,16 +52,27 @@ async function optionalAnalytics<T>(request: Promise<T | undefined>): Promise<An
 }
 
 export const load: PageServerLoad = async (event) => {
-	const [activities, summary, trends, profile] = await Promise.all([
-		api<Activity[]>(event, '/api/activities'),
+	const activities = await api<Activity[]>(event, '/api/activities');
+	const [summary, profile] = await Promise.all([
 		optionalAnalytics(api<ActivitySummary[]>(event, '/api/analytics/summary')),
-		optionalAnalytics(api<TrendCount[]>(event, '/api/analytics/trends?days=14')),
 		api<UserProfile>(event, '/api/users/me')
 	]);
 
 	if (!activities || !profile) {
 		error(502, 'The dashboard services returned an incomplete response.');
 	}
+
+	const timezone = profile.timezone || 'UTC';
+	const trendActivityIds = activities
+		.filter((activity) => activity.status === 'ACTIVE' || activity.status === 'COMPLETED')
+		.map((activity) => activity.id);
+	const trendParams = new URLSearchParams({ days: '14' });
+	trendActivityIds.forEach((activityId) => trendParams.append('activityId', activityId));
+	const trends = trendActivityIds.length
+		? await optionalAnalytics(
+				api<TrendCount[]>(event, `/api/analytics/trends?${trendParams}`)
+			)
+		: { value: zeroTrendDays(timezone), failed: false };
 
 	const analyticsFailed = summary.failed || trends.failed;
 	const activeActivities = activities.filter((activity) => activity.status === 'ACTIVE');
@@ -73,10 +85,10 @@ export const load: PageServerLoad = async (event) => {
 
 	return {
 		activities,
-		summaries: analyticsFailed ? [] : (summary.value ?? []),
-		trends: analyticsFailed ? [] : (trends.value ?? []),
+		summaries: summary.failed ? [] : (summary.value ?? []),
+		trends: trends.failed ? [] : (trends.value ?? []),
 		analyticsFailed,
-		timezone: profile.timezone || 'UTC',
+		timezone,
 		logKeys
 	};
 };

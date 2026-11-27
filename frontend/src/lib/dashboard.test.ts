@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseCreateActivityForm, parseLogForm, toChartData, todayInTimezone } from './dashboard';
+import {
+	parseCreateActivityForm,
+	parseLogForm,
+	toChartData,
+	todayInTimezone,
+	zeroTrendDays
+} from './dashboard';
 
 describe('dashboard helpers', () => {
 	it('parses create-activity fields and selected weekdays', () => {
@@ -64,5 +70,15 @@ describe('dashboard helpers', () => {
 			{ label: '1 Mar', value: 2 },
 			{ label: '2 Mar', value: 3 }
 		]);
+	});
+
+	it('creates fourteen zero trend days ending at today in the profile timezone', () => {
+		expect(zeroTrendDays('America/Los_Angeles', new Date('2024-01-01T01:00:00.000Z'))).toEqual(
+			Array.from({ length: 14 }, (_, index) => ({
+				date: new Date(Date.UTC(2023, 11, 18 + index)).toISOString().slice(0, 10),
+				done: 0,
+				missed: 0
+			}))
+		);
 	});
 });

@@ -262,6 +262,30 @@ class AnalyticsServiceApplicationIT {
     }
 
     @Test
+    void trendsCanFilterActivitiesWithoutChangingUnfilteredResults() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID includedActivityId = UUID.randomUUID();
+        LocalDate doneDate = LocalDate.now(ZoneId.of("UTC"));
+        Instant updatedAt = Instant.now();
+        putTrendActivity(tenantId, userId, includedActivityId, "UTC", updatedAt, doneDate.toString());
+        putTrendActivity(tenantId, userId, UUID.randomUUID(), "UTC", updatedAt, doneDate.toString());
+        String authorization = bearer(userId, tenantId);
+
+        mockMvc.perform(get("/api/analytics/trends")
+                        .param("days", "14")
+                        .header("Authorization", authorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[13].done").value(2));
+        mockMvc.perform(get("/api/analytics/trends")
+                        .param("days", "14")
+                        .param("activityId", includedActivityId.toString())
+                        .header("Authorization", authorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[13].done").value(1));
+    }
+
+    @Test
     void cohortsGroupUsersBySignupWeek() throws Exception {
         UUID tenantId = UUID.randomUUID();
         UUID caller = UUID.randomUUID();
