@@ -6,7 +6,9 @@ import {
 	groupRecommendations,
 	parseAcceptInviteForm,
 	parseCreateChallengeForm,
-	parseIntegrationLinkForm
+	parseIntegrationLinkForm,
+	assembleChallenge,
+	pluralizeCount
 } from './community';
 
 describe('community helpers', () => {
@@ -77,5 +79,52 @@ describe('community helpers', () => {
 			accepted: [{ id: 'two', status: 'ACCEPTED' }],
 			dismissed: []
 		});
+	});
+
+	it('keeps challenge assembly available when analytics progress returns 404', async () => {
+		const challenge = await assembleChallenge({
+			challenge: { id: 'challenge-1', ownerId: 'owner-1' },
+			userId: 'member-1',
+			activities: [{ id: 'activity-1', name: 'Walk', timezone: 'UTC' }],
+			loadParticipants: async () => [{ userId: 'member-1', activityId: 'activity-1' }],
+			loadProgress: async () => {
+				const error = Object.assign(new Error('Analytics resource not found'), {
+					name: 'ApiProblemError'
+				});
+				throw error;
+			},
+			loadActivityLogs: async () => [{ loggedFor: '2026-11-28', status: 'DONE' }],
+			todayForTimezone: () => '2026-11-28'
+		});
+
+		expect(challenge).toMatchObject({
+			isMember: true,
+			participants: 1,
+			doneDays: 0,
+			myDoneDays: 0,
+			doneToday: true
+		});
+	});
+
+	it('defaults challenge today state when activity logs cannot be reached', async () => {
+		const challenge = await assembleChallenge({
+			challenge: { id: 'challenge-1', ownerId: 'owner-1' },
+			userId: 'member-1',
+			activities: [{ id: 'activity-1', name: 'Walk', timezone: 'UTC' }],
+			loadParticipants: async () => [{ userId: 'member-1', activityId: 'activity-1' }],
+			loadProgress: async () => ({ members: [] }),
+			loadActivityLogs: async () => {
+				throw new TypeError('Network unavailable');
+			},
+			todayForTimezone: () => '2026-11-28'
+		});
+
+		expect(challenge.doneToday).toBe(false);
+	});
+
+	it('uses singular labels for one challenge and one participant', () => {
+		expect(pluralizeCount(1, 'challenge')).toBe('1 challenge');
+		expect(pluralizeCount(1, 'participant')).toBe('1 participant');
+		expect(pluralizeCount(2, 'participant')).toBe('2 participants');
 	});
 });

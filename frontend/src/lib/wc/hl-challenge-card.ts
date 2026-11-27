@@ -1,4 +1,5 @@
 import { LitElement, css, html } from 'lit';
+import { pluralizeCount } from '../community';
 
 export class HlChallengeCard extends LitElement {
 	static properties = {
@@ -12,8 +13,39 @@ export class HlChallengeCard extends LitElement {
 
 	static styles = css`
 		:host { display: block; }
-		article { border: 1px solid #d5deeb; border-radius: 0.75rem; padding: 1rem; }
-		h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+		h2 {
+			margin: 0 0 0.5rem;
+			font-family: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
+			font-size: 1.1rem;
+		}
+		.btn {
+			min-height: 2.5rem;
+			padding: var(--hl-space-2, 8px) var(--hl-space-4, 16px);
+			border: 0;
+			border-radius: 999px;
+			background: var(--hl-primary-gradient, linear-gradient(135deg, #ff9a5a, #ff5f8f));
+			color: #2a1a1f;
+			font: inherit;
+			font-weight: 700;
+			cursor: pointer;
+			transition: box-shadow 160ms ease, transform 160ms ease;
+		}
+		.btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 18px rgb(255 122 89 / 24%); }
+		.btn:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
+		.btn:focus-visible { outline: none; box-shadow: var(--hl-focus-ring, 0 0 0 3px rgb(255 122 89 / 30%)); }
+		.btn:disabled {
+			transform: none;
+			background: #f5c2a8;
+			color: #2a1a1f;
+			opacity: 1;
+			cursor: not-allowed;
+			box-shadow: none;
+		}
+		p { margin: 0.35rem 0; }
+		@media (prefers-reduced-motion: reduce) {
+			.btn { transition: none; }
+			.btn:hover:not(:disabled), .btn:active:not(:disabled) { transform: none; }
+		}
 	`;
 
 	declare challengeId: string;
@@ -35,14 +67,14 @@ export class HlChallengeCard extends LitElement {
 
 	render() {
 		return html`
-			<article>
+			<div>
 				<h2>${this.title}</h2>
 				<p>${this.description}</p>
-				<p>${this.participants} participants</p>
-				<button type="button" ?disabled=${this.actionDisabled} @click=${this.join}>
+				<p>${pluralizeCount(this.participants, 'participant')}</p>
+				<button class="btn btn-primary" type="button" ?disabled=${this.actionDisabled} @click=${this.join}>
 					${this.actionLabel}
 				</button>
-			</article>
+			</div>
 		`;
 	}
 

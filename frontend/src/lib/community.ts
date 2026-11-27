@@ -1,6 +1,97 @@
+import { todayStateFor, type ActivityLogState } from './dashboard';
+
 export type FormParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export const INTEGRATION_PROVIDERS = ['DEMO_WEARABLE', 'FITBIT', 'GARMIN', 'PARTNER_APP'] as const;
+
+export interface ChallengeAssemblyActivity {
+	id: string;
+	name: string;
+	timezone: string;
+}
+
+export interface ChallengeAssemblyParticipant {
+	userId: string;
+	activityId: string;
+}
+
+export interface ChallengeProgressMember {
+	userId: string;
+	doneDays: number;
+}
+
+function isOptionalChallengeDataError(error: unknown): boolean {
+	return error instanceof TypeError || (error instanceof Error && error.name === 'ApiProblemError');
+}
+
+async function optionalChallengeData<T>(load: () => Promise<T | undefined>): Promise<T | undefined> {
+	try {
+		return await load();
+	} catch (error) {
+		if (isOptionalChallengeDataError(error)) return undefined;
+		throw error;
+	}
+}
+
+export async function assembleChallenge<TChallenge extends { id: string; ownerId: string }>(options: {
+	challenge: TChallenge;
+	userId: string | undefined;
+	activities: ChallengeAssemblyActivity[];
+	loadParticipants: (challengeId: string) => Promise<ChallengeAssemblyParticipant[] | undefined>;
+	loadProgress: (
+		challengeId: string
+	) => Promise<{ members: ChallengeProgressMember[] } | undefined>;
+	loadActivityLogs: (activityId: string) => Promise<ActivityLogState[] | undefined>;
+	todayForTimezone: (timezone: string) => string;
+}): Promise<
+	TChallenge & {
+		isMember: boolean;
+		isOwner: boolean;
+		participants: number;
+		doneDays: number;
+		memberActivityId: string | null;
+		memberActivityName: string | null;
+		myDoneDays: number;
+		doneToday: boolean;
+	}
+> {
+	const { challenge, userId, activities } = options;
+	const participants = await options.loadParticipants(challenge.id);
+	if (!participants) throw new Error('The challenge service returned an empty participant response.');
+
+	const ownParticipant = participants.find((participant) => participant.userId === userId);
+	const progress = ownParticipant
+		? await optionalChallengeData(() => options.loadProgress(challenge.id))
+		: undefined;
+	const progressMembers = progress?.members ?? [];
+	const activity = ownParticipant
+		? activities.find((candidate) => candidate.id === ownParticipant.activityId)
+		: undefined;
+	const logs =
+		ownParticipant && activity
+			? await optionalChallengeData(() => options.loadActivityLogs(activity.id))
+			: undefined;
+	const doneToday =
+		logs && activity
+			? todayStateFor(logs, options.todayForTimezone(activity.timezone)) === 'DONE'
+			: false;
+
+	return {
+		...challenge,
+		isMember: Boolean(ownParticipant),
+		isOwner: challenge.ownerId === userId,
+		participants: participants.length,
+		doneDays: progressMembers.reduce((total, member) => total + member.doneDays, 0),
+		memberActivityId: ownParticipant?.activityId ?? null,
+		memberActivityName: activity?.name ?? null,
+		myDoneDays: progressMembers.find((member) => member.userId === userId)?.doneDays ?? 0,
+		doneToday
+	};
+}
+
+export function pluralizeCount(count: number, singular: string, plural = `${singular}s`): string {
+	return `${count} ${count === 1 ? singular : plural}`;
+}
 
 export interface CreateChallengePayload {
 	name: string;
@@ -31,6 +122,38 @@ export interface ScheduleDisplay {
 	daysOfWeek: number[];
 	preferredTime: string;
 	timezone: string;
+}
+
+export interface ChallengeStatus {
+	status: 'UPCOMING' | 'ACTIVE' | 'FINISHED';
+	daysUntilStart: number;
+	daysLeft: number;
+	totalDays: number;
+}
+
+export function challengeStatus(startDate: string, endDate: string, today: string): ChallengeStatus {
+	const toDayNumber = (date: string) => {
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Challenge dates must use YYYY-MM-DD.');
+		const parsed = new Date(`${date}T00:00:00.000Z`);
+		if (Number.isNaN(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== date) {
+			throw new Error('Challenge dates must be valid calendar dates.');
+		}
+		return parsed.valueOf() / 86_400_000;
+	};
+	const start = toDayNumber(startDate);
+	const end = toDayNumber(endDate);
+	const current = toDayNumber(today);
+	if (end < start) throw new Error('Challenge end date cannot be before its start date.');
+	const daysUntilStart = Math.max(0, start - current);
+	const totalDays = end - start + 1;
+
+	if (current < start) {
+		return { status: 'UPCOMING', daysUntilStart, daysLeft: totalDays, totalDays };
+	}
+	if (current > end) {
+		return { status: 'FINISHED', daysUntilStart: 0, daysLeft: 0, totalDays };
+	}
+	return { status: 'ACTIVE', daysUntilStart: 0, daysLeft: end - current + 1, totalDays };
 }
 
 export function formatTime(time: string | Date): string {

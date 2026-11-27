@@ -1,37 +1,35 @@
 import { fail, type Actions } from '@sveltejs/kit';
 import { api, ApiProblemError } from '$lib/server/api';
 import {
+	assembleChallenge,
 	parseAcceptInviteForm,
 	parseChallengeJoinForm,
 	parseCreateChallengeForm,
 	parseFormId
 } from '$lib/community';
+import { todayInTimezone, type ActivityLogState } from '$lib/dashboard';
 import type { PageServerLoad } from './$types';
 
 interface Activity {
 	id: string;
 	name: string;
 	status: 'ACTIVE' | 'COMPLETED';
+	timezone: string;
+}
+
+interface ChallengeParticipant {
+	userId: string;
+	activityId: string;
 }
 
 interface Challenge {
 	id: string;
+	ownerId: string;
 	name: string;
 	description: string;
 	visibility: 'PUBLIC' | 'PRIVATE';
 	startDate: string;
 	endDate: string;
-}
-
-interface ChallengeProgress {
-	challengeId: string;
-	members: { userId: string; doneDays: number }[];
-}
-
-interface ChallengeWithProgress extends Challenge {
-	isMember: boolean;
-	participants: number;
-	doneDays: number;
 }
 
 interface InviteResponse {
@@ -40,6 +38,7 @@ interface InviteResponse {
 }
 
 export const load: PageServerLoad = async (event) => {
+	const parent = await event.parent();
 	const [challenges, activities] = await Promise.all([
 		api<Challenge[]>(event, '/api/challenges'),
 		api<Activity[]>(event, '/api/activities')
@@ -48,32 +47,34 @@ export const load: PageServerLoad = async (event) => {
 		throw new Error('The challenge services returned an incomplete response.');
 	}
 
-	const challengeData = await Promise.all(
-		challenges.map(async (challenge): Promise<ChallengeWithProgress> => {
-			try {
-				const progress = await api<ChallengeProgress>(
+	const userId = event.locals.session?.userId;
+	const today = todayInTimezone(parent.profile?.timezone || 'UTC');
+	const challengeData = await Promise.all(challenges.map((challenge) =>
+		assembleChallenge({
+			challenge,
+			userId,
+			activities,
+			loadParticipants: (id) =>
+				api<{ userId: string; activityId: string }[]>(
 					event,
-					`/api/analytics/challenges/${encodeURIComponent(challenge.id)}/progress`
-				);
-				if (!progress) throw new Error('The analytics service returned an empty challenge response.');
-				return {
-					...challenge,
-					isMember: true,
-					participants: progress.members.length,
-					doneDays: progress.members.reduce((total, member) => total + member.doneDays, 0)
-				};
-			} catch (error) {
-				if (error instanceof ApiProblemError && error.problem.status === 404) {
-					return { ...challenge, isMember: false, participants: 0, doneDays: 0 };
-				}
-				throw error;
-			}
+					`/api/challenges/${encodeURIComponent(id)}/participants`
+				),
+			loadProgress: (id) =>
+				api<{ members: { userId: string; doneDays: number }[] }>(
+					event,
+					`/api/analytics/challenges/${encodeURIComponent(id)}/progress`
+				),
+			loadActivityLogs: (activityId) =>
+				api<ActivityLogState[]>(event, `/api/activities/${encodeURIComponent(activityId)}/logs`),
+			todayForTimezone: todayInTimezone
 		})
-	);
+	));
 
 	return {
 		challenges: challengeData,
-		activities: activities.filter((activity) => activity.status === 'ACTIVE')
+		activities: activities.filter((activity) => activity.status === 'ACTIVE'),
+		today,
+		logKeys: Object.fromEntries(challenges.map((challenge) => [challenge.id, crypto.randomUUID()]))
 	};
 };
 
@@ -175,5 +176,58 @@ export const actions: Actions = {
 				),
 			'You left the challenge.'
 		);
+	},
+	deleteChallenge: async (event) => {
+		const parsed = parseFormId(await event.request.formData(), 'challengeId', 'Challenge ID');
+		if (!parsed.ok) return fail(400, { error: parsed.error });
+		return withApiAction(
+			() =>
+				api(event, `/api/challenges/${encodeURIComponent(parsed.value)}`, { method: 'DELETE' }),
+			'Challenge deleted.'
+		);
+	},
+	logToday: async (event) => {
+		const formData = await event.request.formData();
+		const challengeId = parseFormId(formData, 'challengeId', 'Challenge ID');
+		const activityId = parseFormId(formData, 'activityId', 'Activity ID');
+		const idempotencyKey = parseFormId(formData, 'idempotencyKey', 'Log request key');
+		if (!challengeId.ok) return fail(400, { error: challengeId.error });
+		if (!activityId.ok) return fail(400, { error: activityId.error });
+		if (!idempotencyKey.ok) return fail(400, { error: idempotencyKey.error });
+		const userId = event.locals.session?.userId;
+		if (!userId) return fail(401, { error: 'Sign in again before logging challenge progress.' });
+
+		return withApiAction(async () => {
+			const participants = await api<ChallengeParticipant[]>(
+				event,
+				`/api/challenges/${encodeURIComponent(challengeId.value)}/participants`
+			);
+			if (!participants) throw new Error('The challenge service returned an empty participant response.');
+			const ownParticipant = participants.find((participant) => participant.userId === userId);
+			if (!ownParticipant || ownParticipant.activityId !== activityId.value) {
+				throw new ApiProblemError({
+					title: 'Challenge membership changed',
+					status: 404,
+					detail: 'Your linked habit is no longer part of this challenge. Refresh and try again.'
+				});
+			}
+			const activity = await api<Activity>(
+				event,
+				`/api/activities/${encodeURIComponent(activityId.value)}`
+			);
+			if (!activity) throw new Error('The activity service returned an empty activity response.');
+			await api(event, `/api/activities/${encodeURIComponent(activity.id)}/logs`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					'Idempotency-Key': idempotencyKey.value
+				},
+				body: JSON.stringify({
+					status: 'DONE',
+					loggedFor: todayInTimezone(activity.timezone),
+					source: 'UI'
+				})
+			});
+		}, 'Logged! Nice work 🎉');
 	}
 };

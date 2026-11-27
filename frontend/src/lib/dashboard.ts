@@ -91,6 +91,52 @@ export interface TrendCount {
 	missed: number;
 }
 
+export interface DashboardKpis {
+	activeHabits: number;
+	doneToday: number;
+	doneTarget: number;
+	bestCurrentStreak: number;
+	fourteenDayCompletionPercent: number;
+}
+
+export type TodayState = 'DONE' | 'MISSED' | null;
+
+export interface ActivityLogState {
+	loggedFor: string;
+	status: 'DONE' | 'MISSED';
+}
+
+export function todayStateFor(logs: ActivityLogState[], today: string): TodayState {
+	for (let index = logs.length - 1; index >= 0; index -= 1) {
+		if (logs[index]?.loggedFor === today) return logs[index]?.status ?? null;
+	}
+	return null;
+}
+
+export function dashboardKpis(
+	activities: { id: string; status: 'ACTIVE' | 'COMPLETED' }[],
+	summaries: { activityId: string; currentStreak: number }[],
+	trends: TrendCount[],
+	todayStates: Record<string, TodayState>
+): DashboardKpis {
+	const activeIds = new Set(activities.filter((activity) => activity.status === 'ACTIVE').map(({ id }) => id));
+	const done = trends.reduce((total, trend) => total + trend.done, 0);
+	const logged = done + trends.reduce((total, trend) => total + trend.missed, 0);
+
+	return {
+		activeHabits: activeIds.size,
+		doneToday: [...activeIds].filter((activityId) => todayStates[activityId] === 'DONE').length,
+		doneTarget: activeIds.size,
+		bestCurrentStreak: Math.max(
+			0,
+			...summaries
+				.filter((summary) => activeIds.has(summary.activityId))
+				.map((summary) => summary.currentStreak)
+		),
+		fourteenDayCompletionPercent: logged === 0 ? 0 : Math.round((done / logged) * 100)
+	};
+}
+
 export function zeroTrendDays(timezone: string, instant: Date = new Date()): TrendCount[] {
 	const today = todayInTimezone(timezone, instant);
 	const [year, month, day] = today.split('-').map(Number);
@@ -105,9 +151,10 @@ export function toChartData(trends: TrendCount[]): ChartDatum[] {
 		.sort((left, right) => left.date.localeCompare(right.date))
 		.map(({ date, done }) => {
 			const [year, month, day] = date.split('-').map(Number);
-			const monthName = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(
-				new Date(Date.UTC(year, month - 1, day))
-			);
-			return { label: `${day} ${monthName}`, value: done };
+			const dateValue = new Date(Date.UTC(year, month - 1, day));
+			const weekday = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' })
+				.format(dateValue)
+				.slice(0, 1);
+			return { label: `${weekday} ${day}`, value: done };
 		});
 }

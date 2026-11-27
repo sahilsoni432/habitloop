@@ -4,7 +4,9 @@ import {
 	parseCreateActivityForm,
 	parseLogForm,
 	todayInTimezone,
+	todayStateFor,
 	zeroTrendDays,
+	type ActivityLogState,
 	type TrendCount
 } from '$lib/dashboard';
 import type { PageServerLoad } from './$types';
@@ -27,6 +29,10 @@ interface ActivitySummary {
 	completionRate: number;
 	currentStreak: number;
 	longestStreak: number;
+}
+
+interface ActivityLog extends ActivityLogState {
+	id: string;
 }
 
 interface UserProfile {
@@ -76,6 +82,18 @@ export const load: PageServerLoad = async (event) => {
 
 	const analyticsFailed = summary.failed || trends.failed;
 	const activeActivities = activities.filter((activity) => activity.status === 'ACTIVE');
+	const todayStates = Object.fromEntries(
+		await Promise.all(
+			activeActivities.map(async (activity) => {
+				const logs = await api<ActivityLog[]>(
+					event,
+					`/api/activities/${encodeURIComponent(activity.id)}/logs`
+				);
+				if (!logs) throw new Error('The activity service returned an empty activity log response.');
+				return [activity.id, todayStateFor(logs, todayInTimezone(activity.timezone))] as const;
+			})
+		)
+	);
 	const logKeys = Object.fromEntries(
 		activeActivities.map((activity) => [
 			activity.id,
@@ -89,6 +107,7 @@ export const load: PageServerLoad = async (event) => {
 		trends: trends.failed ? [] : (trends.value ?? []),
 		analyticsFailed,
 		timezone,
+		todayStates,
 		logKeys
 	};
 };
@@ -130,7 +149,7 @@ async function logActivity(event: RequestEvent, status: 'DONE' | 'MISSED') {
 				source: 'UI'
 			})
 		});
-	}, status === 'DONE' ? 'Activity marked done.' : 'Activity marked missed.');
+	}, status === 'DONE' ? 'Logged! Nice work 🎉' : "Logged as missed — tomorrow's a fresh start 💪");
 }
 
 export const actions: Actions = {

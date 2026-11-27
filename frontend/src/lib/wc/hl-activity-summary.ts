@@ -16,8 +16,12 @@ export class HlActivitySummary extends LitElement {
 
 	static styles = css`
 		:host { display: block; }
-		article { border: 1px solid #d5deeb; border-radius: 0.75rem; padding: 1rem; }
-		h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
+		h2 {
+			margin: 0 0 0.35rem;
+			font-family: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
+			font-size: 1.1rem;
+		}
+		p { margin: 0.2rem 0; }
 	`;
 
 	declare heading: string;
@@ -47,13 +51,13 @@ export class HlActivitySummary extends LitElement {
 
 	render() {
 		return html`
-			<article>
+			<div>
 				<h2>${this.heading}</h2>
 				<p>${this.done} done | ${this.missed} missed</p>
 				<p>${Math.round(this.completionRate * 100)}% completion</p>
 				<p>${this.currentStreak} day current streak | ${this.longestStreak} day longest streak</p>
 				<p>Schedule: ${this.schedule}</p>
-			</article>
+			</div>
 		`;
 	}
 }

@@ -69,7 +69,7 @@ describe('HabitLoop web components', () => {
 		expect(element.shadowRoot?.querySelector('svg')?.getAttribute('aria-label')).toBe('Activity trends');
 		expect(element.shadowRoot?.querySelector('svg title')?.textContent).toBe('Activity trends');
 		expect(Array.from(element.shadowRoot?.querySelectorAll('text') ?? []).map((text) => text.textContent))
-			.toEqual(['3', 'Mon']);
+			.toEqual(['3', 'Today', 'Mon', '3', 'Today', 'Mon']);
 		const bars = Array.from(element.shadowRoot?.querySelectorAll('rect') ?? []);
 		expect(bars.length).toBeGreaterThan(0);
 		expect(bars.every((bar) => bar.namespaceURI === 'http://www.w3.org/2000/svg')).toBe(true);
