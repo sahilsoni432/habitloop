@@ -73,6 +73,31 @@ resource "aws_sqs_queue" "normalizer_dlq" {
   }
 }
 
+data "aws_iam_policy_document" "normalizer_dlq" {
+  statement {
+    sid       = "AllowEventBridgeDeviceEventsDLQ"
+    effect    = "Allow"
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.normalizer_dlq.arn]
+
+    principals {
+      type        = "Service"
+      identifiers = ["events.amazonaws.com"]
+    }
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:SourceArn"
+      values   = [aws_cloudwatch_event_rule.device_events_to_normalizer.arn]
+    }
+  }
+}
+
+resource "aws_sqs_queue_policy" "normalizer_dlq" {
+  queue_url = aws_sqs_queue.normalizer_dlq.id
+  policy    = data.aws_iam_policy_document.normalizer_dlq.json
+}
+
 resource "aws_cloudwatch_event_rule" "device_events_to_normalizer" {
   name           = "device-events-to-normalizer"
   event_bus_name = aws_cloudwatch_event_bus.habitloop.name
@@ -273,7 +298,10 @@ resource "aws_cloudwatch_event_target" "device_events_to_normalizer" {
     arn = aws_sqs_queue.normalizer_dlq.arn
   }
 
-  depends_on = [aws_lambda_permission.device_events_rule]
+  depends_on = [
+    aws_lambda_permission.device_events_rule,
+    aws_sqs_queue_policy.normalizer_dlq,
+  ]
 }
 
 resource "aws_lambda_function_event_invoke_config" "normalizer" {
