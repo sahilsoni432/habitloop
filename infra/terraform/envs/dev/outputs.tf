@@ -1,0 +1,44 @@
+output "vpc_id" {
+  description = "HabitLoop development VPC ID."
+  value       = module.network.vpc_id
+}
+
+output "public_subnet_ids" {
+  description = "Public subnet IDs."
+  value       = module.network.public_subnet_ids
+}
+
+output "private_app_subnet_ids" {
+  description = "Private application subnet IDs."
+  value       = module.network.private_app_subnet_ids
+}
+
+output "private_data_subnet_ids" {
+  description = "Private data subnet IDs."
+  value       = module.network.private_data_subnet_ids
+}
+
+output "alb_security_group_id" {
+  description = "Security group ID for the ALB."
+  value       = module.security.alb_security_group_id
+}
+
+output "app_security_group_id" {
+  description = "Security group ID for application workloads."
+  value       = module.security.app_security_group_id
+}
+
+output "rds_security_group_id" {
+  description = "Security group ID for RDS."
+  value       = module.security.rds_security_group_id
+}
+
+output "ecs_task_execution_role_arn" {
+  description = "ARN of the ECS task execution role."
+  value       = module.security.ecs_task_execution_role_arn
+}
+
+output "ecs_task_role_arns" {
+  description = "ARNs of ECS task roles keyed by service."
+  value       = module.security.ecs_task_role_arns
+}
