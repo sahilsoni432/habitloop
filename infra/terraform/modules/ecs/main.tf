@@ -3,12 +3,16 @@ data "aws_region" "current" {}
 locals {
   services = {
     "user-service" = {
+      cpu         = 512
+      memory      = 1024
       port        = 8081
       role        = "user"
       database    = "habitloop_user"
       environment = {}
     }
     "activity-service" = {
+      cpu      = 512
+      memory   = 1024
       port     = 8082
       role     = "activity"
       database = "habitloop_activity"
@@ -17,6 +21,8 @@ locals {
       }
     }
     "challenge-service" = {
+      cpu      = 512
+      memory   = 1024
       port     = 8083
       role     = "challenge"
       database = "habitloop_challenge"
@@ -25,6 +31,8 @@ locals {
       }
     }
     "integration-service" = {
+      cpu      = 512
+      memory   = 1024
       port     = 8084
       role     = "integration"
       database = "habitloop_integration"
@@ -33,6 +41,8 @@ locals {
       }
     }
     "analytics-service" = {
+      cpu      = 512
+      memory   = 1024
       port     = 8085
       role     = "analytics"
       database = ""
@@ -42,6 +52,8 @@ locals {
       }
     }
     "recommendation-service" = {
+      cpu      = 512
+      memory   = 1024
       port     = 8086
       role     = "recommendation"
       database = "habitloop_recommendation"
@@ -51,6 +63,8 @@ locals {
       }
     }
     "web" = {
+      cpu      = 256
+      memory   = 512
       port     = 3000
       role     = "web"
       database = ""
@@ -60,6 +74,8 @@ locals {
       }
     }
     "gateway" = {
+      cpu         = 256
+      memory      = 512
       port        = 80
       role        = "gateway"
       database    = ""
@@ -116,8 +132,8 @@ resource "aws_ecs_task_definition" "service" {
   family                   = "${var.name_prefix}-${each.key}"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
-  cpu                      = 256
-  memory                   = 512
+  cpu                      = each.value.cpu
+  memory                   = each.value.memory
   execution_role_arn       = var.task_execution_role_arn
   task_role_arn            = var.task_role_arns[each.value.role]
 
@@ -126,7 +142,7 @@ resource "aws_ecs_task_definition" "service" {
       name      = each.key
       image     = "${var.image_repository_urls[each.key]}:${var.image_tag}"
       essential = true
-      memory    = 512
+      memory    = each.value.memory
       portMappings = [
         {
           name          = each.key
@@ -148,6 +164,12 @@ resource "aws_ecs_task_definition" "service" {
             value = "jdbc:postgresql://${var.rds_address}:5432/${each.value.database}"
           }
         ] : [],
+        [
+          {
+            name  = "SERVICE_NAME"
+            value = each.key
+          }
+        ],
         [
           for name, value in each.value.environment : {
             name  = name
@@ -188,11 +210,12 @@ resource "aws_ecs_task_definition" "service" {
 resource "aws_ecs_service" "this" {
   for_each = local.services
 
-  name            = each.key
-  cluster         = aws_ecs_cluster.this.id
-  task_definition = aws_ecs_task_definition.service[each.key].arn
-  desired_count   = var.service_desired_count
-  launch_type     = "FARGATE"
+  name                              = each.key
+  cluster                           = aws_ecs_cluster.this.id
+  task_definition                   = aws_ecs_task_definition.service[each.key].arn
+  desired_count                     = var.service_desired_count
+  launch_type                       = "FARGATE"
+  health_check_grace_period_seconds = contains(["integration-service", "web"], each.key) ? 180 : null
 
   deployment_circuit_breaker {
     enable   = true
@@ -232,6 +255,10 @@ resource "aws_ecs_service" "this" {
 
   depends_on = [aws_cloudwatch_log_group.service]
 
+  lifecycle {
+    ignore_changes = [desired_count]
+  }
+
   tags = {
     Name = "${var.name_prefix}-${each.key}"
   }
@@ -241,7 +268,7 @@ resource "aws_appautoscaling_target" "service" {
   for_each = aws_ecs_service.this
 
   max_capacity       = 3
-  min_capacity       = 1
+  min_capacity       = var.service_desired_count
   resource_id        = "service/${aws_ecs_cluster.this.name}/${each.value.name}"
   scalable_dimension = "ecs:service:DesiredCount"
   service_namespace  = "ecs"
@@ -294,6 +321,10 @@ resource "aws_ecs_task_definition" "db_init" {
         "set -eu; for db in habitloop_user habitloop_activity habitloop_challenge habitloop_integration habitloop_recommendation; do exists=$(psql --tuples-only --no-align --dbname=postgres --command=\"SELECT 1 FROM pg_database WHERE datname='$db'\"); if [ \"$exists\" != \"1\" ]; then createdb \"$db\"; fi; done"
       ]
       environment = [
+        {
+          name  = "SERVICE_NAME"
+          value = "db-init"
+        },
         {
           name  = "PGHOST"
           value = var.rds_address
