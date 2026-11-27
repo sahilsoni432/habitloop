@@ -57,3 +57,20 @@ output "analytics_table_arn" {
   description = "ARN of the analytics DynamoDB table."
   value       = module.data.analytics_table_arn
 }
+
+output "event_bus_arn" {
+  description = "ARN of the HabitLoop EventBridge bus."
+  value       = module.messaging.event_bus_arn
+}
+
+output "activity_log_requests_queue_url" {
+  value = module.messaging.activity_log_requests_queue_url
+}
+
+output "analytics_events_queue_url" {
+  value = module.messaging.analytics_events_queue_url
+}
+
+output "normalizer_function_name" {
+  value = module.messaging.normalizer_function_name
+}

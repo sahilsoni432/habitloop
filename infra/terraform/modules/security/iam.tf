@@ -148,6 +148,11 @@ data "aws_iam_policy_document" "normalizer" {
     actions   = ["events:PutEvents"]
     resources = [local.bus_arn]
   }
+
+  statement {
+    actions   = ["sqs:SendMessage"]
+    resources = ["${local.sqs_prefix}:normalizer-dlq"]
+  }
 }
 
 resource "aws_iam_role_policy" "normalizer" {
