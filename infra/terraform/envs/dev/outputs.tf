@@ -80,6 +80,16 @@ output "alb_dns_name" {
   value       = module.alb.load_balancer_dns_name
 }
 
+output "app_url" {
+  description = "Public URL of the HabitLoop application."
+  value       = "https://${module.frontend.distribution_domain_name}"
+}
+
+output "frontend_bucket_name" {
+  description = "S3 bucket used to host frontend client assets."
+  value       = module.frontend.bucket_name
+}
+
 output "origin_verify_header_value" {
   description = "Value CloudFront must send in the X-Origin-Verify header."
   value       = module.alb.origin_verify_header_value

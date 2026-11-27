@@ -14,8 +14,3 @@ variable "service_desired_count" {
   type        = number
   default     = 0
 }
-
-variable "public_origin" {
-  description = "Public URL of the frontend origin."
-  type        = string
-}
