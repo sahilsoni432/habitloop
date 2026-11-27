@@ -174,3 +174,5 @@ docs/                         Documentation
 ```
 
 - [Local setup](docs/SETUP.md)
+- [API reference and OpenAPI exports](docs/api/)
+- [Screenshot walkthrough](docs/WALKTHROUGH.md)
