@@ -23,6 +23,20 @@ build_and_push() {
   shift 3
 
   local image="${REGISTRY}/${repository}:${TAG}"
+
+  local error_message
+  if error_message="$(aws ecr describe-images \
+    --region "$AWS_REGION" \
+    --repository-name "$repository" \
+    --image-ids "imageTag=${TAG}" \
+    --output json 2>&1 >/dev/null)"; then
+    echo "Skipping ${repository}:${TAG}; the immutable tag already exists."
+    return
+  elif [[ "$error_message" != *ImageNotFoundException* ]]; then
+    echo "$error_message" >&2
+    return 1
+  fi
+
   docker build "$@" --file "$ROOT_DIR/$dockerfile" --tag "$image" "$ROOT_DIR/$context"
   docker push "$image"
 }
