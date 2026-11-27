@@ -190,6 +190,6 @@ Path routing is the same locally (nginx) and in AWS (ALB):
 
 - Commit only after the milestone's acceptance command passes. Run `git status` first and show what will be staged.
 - Stage explicit paths. Never stage `target/`, `node_modules/`, `.terraform/`, `*.tfstate`, `.env*` (except `.env.example`), credentials or build output.
-- Split a milestone into 2–4 logical Conventional Commits (e.g. one per service, then tests/docs). Use plain commit messages with no trailers.
+- Split a milestone into 2–4 logical Conventional Commits (e.g. one per service, then tests/docs). Write plain commit messages and don't add trailers yourself. An automatic Copilot co-author trailer added by VS Code is fine.
 - Default branch is `main`. Push with `git push` to `origin` only. Never force-push and never rewrite published history.
 - If a commit or push fails (hook, auth, conflict), stop and report the error; don't bypass it.
