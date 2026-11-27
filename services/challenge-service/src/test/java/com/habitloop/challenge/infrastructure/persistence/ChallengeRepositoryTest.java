@@ -76,7 +76,7 @@ class ChallengeRepositoryTest {
         assertThat(challengeRepository.findVisibleToUser(tenantB, member, ChallengeVisibility.PUBLIC))
                 .extracting(ChallengeEntity::getId)
                 .containsExactly(publicB.getId());
-        assertThat(challengeRepository.findByIdAndTenantId(publicA.getId(), tenantB)).isEmpty();
+        assertThat(challengeRepository.findByIdAndTenantIdAndDeletedAtIsNull(publicA.getId(), tenantB)).isEmpty();
 
         assertThat(participantRepository.endMembership(
                         privateA.getId(), member, tenantA, Instant.now()))

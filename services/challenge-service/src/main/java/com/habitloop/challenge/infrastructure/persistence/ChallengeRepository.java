@@ -14,6 +14,7 @@ public interface ChallengeRepository extends JpaRepository<ChallengeEntity, UUID
     @Query("""
             select c from ChallengeEntity c
             where c.tenantId = :tenantId
+              and c.deletedAt is null
               and (c.visibility = :publicVisibility
                    or exists (
                        select p from ChallengeParticipantEntity p
@@ -29,5 +30,5 @@ public interface ChallengeRepository extends JpaRepository<ChallengeEntity, UUID
             @Param("userId") UUID userId,
             @Param("publicVisibility") ChallengeVisibility publicVisibility);
 
-    Optional<ChallengeEntity> findByIdAndTenantId(UUID id, UUID tenantId);
+    Optional<ChallengeEntity> findByIdAndTenantIdAndDeletedAtIsNull(UUID id, UUID tenantId);
 }

@@ -59,6 +59,13 @@ public class ChallengeController {
         return challengeService.get(tenantId(), userId(), id);
     }
 
+    @Operation(summary = "Delete a challenge owned by the authenticated user")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable("id") String id) {
+        challengeService.delete(tenantId(), userId(), id);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Join a public challenge")
     @PostMapping("/{id}/join")
     public ResponseEntity<ChallengeParticipantResponse> join(

@@ -368,6 +368,110 @@ class ChallengeServiceApplicationIT {
     }
 
     @Test
+    void ownerCanDeleteChallengeAndAllActiveParticipantsLeave() throws Exception {
+        UUID ownerId = UUID.randomUUID();
+        UUID participantId = UUID.randomUUID();
+        UUID tenantId = UUID.randomUUID();
+        UUID activityId = UUID.randomUUID();
+        String ownerToken = token(ownerId, tenantId);
+        String participantToken = token(participantId, tenantId);
+        MvcResult created = mockMvc.perform(post("/api/challenges")
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Owner deletion",
+                                  "visibility": "PUBLIC",
+                                  "startDate": "2026-11-25",
+                                  "endDate": "2026-12-01",
+                                  "activityId": "%s"
+                                }
+                                """.formatted(activityId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID challengeId = UUID.fromString(objectMapper.readTree(created.getResponse()
+                        .getContentAsString())
+                .path("id")
+                .asText());
+        String inviteCode = objectMapper.readTree(mockMvc.perform(post(
+                                "/api/challenges/{id}/invites", challengeId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+                .path("code")
+                .asText();
+
+        mockMvc.perform(post("/api/challenges/{id}/join", challengeId)
+                        .header("Authorization", "Bearer " + participantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"activityId":"%s"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isOk());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                                "/api/challenges/{id}", challengeId)
+                        .header("Authorization", "Bearer " + participantToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                                "/api/challenges/{id}", challengeId)
+                        .header("Authorization", "Bearer " + token(UUID.randomUUID(), UUID.randomUUID())))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                                "/api/challenges/{id}", UUID.randomUUID())
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                                "/api/challenges/{id}", challengeId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/challenges/{id}", challengeId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNotFound());
+        JsonNode challenges = objectMapper.readTree(mockMvc.perform(get("/api/challenges")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+        assertThat(challenges.findValuesAsText("id")).doesNotContain(challengeId.toString());
+        mockMvc.perform(get("/api/challenges/{id}/participants", challengeId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/challenges/{id}/join", challengeId)
+                        .header("Authorization", "Bearer " + participantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"activityId":"%s"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/challenges/{id}/invites", challengeId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/challenges/invites/{code}/accept", inviteCode)
+                        .header("Authorization", "Bearer " + participantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"activityId":"%s"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isNotFound());
+
+        for (UUID userId : List.of(ownerId, participantId)) {
+            ChallengeParticipantEntity leftParticipant = participantRepository
+                    .findByIdChallengeIdAndIdUserIdAndTenantIdAndLeftAtIsNotNull(challengeId, userId, tenantId)
+                    .orElseThrow();
+            assertThat(leftParticipant.getLeftAt()).isNotNull();
+        }
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT deleted_at FROM challenges WHERE id = ?",
+                        java.sql.Timestamp.class,
+                        challengeId))
+                .isNotNull();
+    }
+
+    @Test
     void expiredInviteReturnsGone() throws Exception {
         UUID ownerId = UUID.randomUUID();
         UUID tenantId = UUID.randomUUID();

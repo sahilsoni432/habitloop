@@ -69,6 +69,20 @@ public interface ChallengeParticipantRepository
             @Param("leftAt") Instant leftAt);
 
     @Modifying
+    @Query(value = """
+            UPDATE challenge_participants
+            SET left_at = GREATEST(:leftAt, joined_at + INTERVAL '1 millisecond'),
+                left_published_at = NULL
+            WHERE challenge_id = :challengeId
+              AND tenant_id = :tenantId
+              AND left_at IS NULL
+            """, nativeQuery = true)
+    int endAllMemberships(
+            @Param("challengeId") UUID challengeId,
+            @Param("tenantId") UUID tenantId,
+            @Param("leftAt") Instant leftAt);
+
+    @Modifying
     @Query("""
             update ChallengeParticipantEntity p
             set p.publishedAt = :publishedAt

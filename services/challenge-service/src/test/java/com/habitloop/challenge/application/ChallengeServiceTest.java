@@ -73,7 +73,7 @@ class ChallengeServiceTest {
 
     @Test
     void firstJoinPersistsAndPublishesWhileRepeatedJoinIsNoOp() {
-        when(challengeRepository.findByIdAndTenantId(publicChallenge.getId(), TENANT_ID))
+        when(challengeRepository.findByIdAndTenantIdAndDeletedAtIsNull(publicChallenge.getId(), TENANT_ID))
                 .thenReturn(Optional.of(publicChallenge));
         when(participantRepository.startMembership(
                         any(), any(), any(), any(), any()))
@@ -116,7 +116,7 @@ class ChallengeServiceTest {
                 ChallengeVisibility.PRIVATE,
                 LocalDate.parse("2026-11-25"),
                 LocalDate.parse("2026-12-01"));
-        when(challengeRepository.findByIdAndTenantId(privateChallenge.getId(), TENANT_ID))
+        when(challengeRepository.findByIdAndTenantIdAndDeletedAtIsNull(privateChallenge.getId(), TENANT_ID))
                 .thenReturn(Optional.of(privateChallenge));
 
         assertThatThrownBy(() -> challengeService.joinPublic(

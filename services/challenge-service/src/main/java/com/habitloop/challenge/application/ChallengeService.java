@@ -109,12 +109,12 @@ public class ChallengeService {
             UUID tenantId, UUID userId, String code, JoinChallengeRequest request, String accessToken) {
         ChallengeInviteEntity invite =
                 inviteRepository.findByTenantIdAndCode(tenantId, code).orElseThrow(ChallengeService::notFound);
+        ChallengeEntity challenge = challengeRepository
+                .findByIdAndTenantIdAndDeletedAtIsNull(invite.getChallengeId(), tenantId)
+                .orElseThrow(ChallengeService::notFound);
         if (!invite.getExpiresAt().isAfter(Instant.now())) {
             throw new ResponseStatusException(HttpStatus.GONE, "Invite expired.");
         }
-        ChallengeEntity challenge = challengeRepository
-                .findByIdAndTenantId(invite.getChallengeId(), tenantId)
-                .orElseThrow(ChallengeService::notFound);
         UUID activityId = verifyActivity(request.activityId(), accessToken);
         return join(challenge, tenantId, userId, activityId);
     }
@@ -149,6 +149,17 @@ public class ChallengeService {
                 challenge.getId(),
                 participant.getActivityId(),
                 participant.getLeftAt()));
+    }
+
+    @Transactional
+    public void delete(UUID tenantId, UUID userId, String challengeId) {
+        ChallengeEntity challenge = findChallenge(tenantId, challengeId);
+        if (!challenge.getOwnerId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the challenge owner can delete it.");
+        }
+        Instant deletedAt = Instant.now();
+        challenge.markDeleted(deletedAt);
+        participantRepository.endAllMemberships(challenge.getId(), tenantId, deletedAt);
     }
 
     private ChallengeParticipantResponse join(
@@ -195,7 +206,9 @@ public class ChallengeService {
         } catch (IllegalArgumentException exception) {
             throw notFound();
         }
-        return challengeRepository.findByIdAndTenantId(id, tenantId).orElseThrow(ChallengeService::notFound);
+        return challengeRepository
+                .findByIdAndTenantIdAndDeletedAtIsNull(id, tenantId)
+                .orElseThrow(ChallengeService::notFound);
     }
 
     private static String newInviteCode() {
