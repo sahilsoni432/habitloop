@@ -345,7 +345,12 @@ Path routing is the same locally (nginx) and in AWS (ALB):
 
 - **Layout:** `infra/terraform/modules/{network,security,ecr,data,secrets,messaging,alb,ecs,frontend,observability}`, with `envs/dev` composing them. Pin provider versions. Every resource gets `Project=HabitLoop` and `Env` tags.
 - **Network:**
-  - A VPC with 2 AZs and three subnet tiers: public (ALB, NAT), private-app (ECS, Lambda) and private-data (RDS).
+  - A VPC with 2 AZs and three subnet tiers: public (ALB), private-app (ECS) and private-data (RDS).
+  - **Free-tier convention (mentor-approved): no NAT gateway is deployed.**
+    - The private-app route table sends `0.0.0.0/0` to the Internet Gateway, and ECS tasks get `assign_public_ip = true`. The app security group still allows inbound **only** from the ALB security group.
+    - The private-data tier has **no** internet route.
+    - The normalizer Lambda runs **outside the VPC**: it only calls the SQS and EventBridge APIs, and Lambda ENIs can't use an IGW route.
+    - The architecture diagram **still depicts a NAT gateway** in the public subnet as the production design. The docs state that production would route app subnets through it.
   - Security groups chain ALB → services → RDS.
   - NACLs per tier.
 - **Compute:**

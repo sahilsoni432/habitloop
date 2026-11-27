@@ -102,8 +102,34 @@ describe('community helpers', () => {
 			participants: 1,
 			doneDays: 0,
 			myDoneDays: 0,
+			memberActivityMissing: false,
 			doneToday: true
 		});
+	});
+
+	it('marks a member activity missing when it is no longer returned', async () => {
+		let activityLogsRequested = false;
+		const challenge = await assembleChallenge({
+			challenge: { id: 'challenge-1', ownerId: 'owner-1' },
+			userId: 'member-1',
+			activities: [],
+			loadParticipants: async () => [{ userId: 'member-1', activityId: 'deleted-activity' }],
+			loadProgress: async () => ({ members: [] }),
+			loadActivityLogs: async () => {
+				activityLogsRequested = true;
+				return [];
+			},
+			todayForTimezone: () => '2026-11-28'
+		});
+
+		expect(challenge).toMatchObject({
+			isMember: true,
+			memberActivityId: 'deleted-activity',
+			memberActivityMissing: true,
+			memberActivityName: null,
+			doneToday: false
+		});
+		expect(activityLogsRequested).toBe(false);
 	});
 
 	it('defaults challenge today state when activity logs cannot be reached', async () => {

@@ -50,6 +50,7 @@ export async function assembleChallenge<TChallenge extends { id: string; ownerId
 		participants: number;
 		doneDays: number;
 		memberActivityId: string | null;
+		memberActivityMissing: boolean;
 		memberActivityName: string | null;
 		myDoneDays: number;
 		doneToday: boolean;
@@ -83,6 +84,7 @@ export async function assembleChallenge<TChallenge extends { id: string; ownerId
 		participants: participants.length,
 		doneDays: progressMembers.reduce((total, member) => total + member.doneDays, 0),
 		memberActivityId: ownParticipant?.activityId ?? null,
+		memberActivityMissing: Boolean(ownParticipant) && !activity,
 		memberActivityName: activity?.name ?? null,
 		myDoneDays: progressMembers.find((member) => member.userId === userId)?.doneDays ?? 0,
 		doneToday

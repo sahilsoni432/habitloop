@@ -70,6 +70,7 @@
 				<li class="chip-challenges">🤝 Challenges with friends</li>
 				<li class="chip-wearable">⌚ Wearable sync</li>
 			</ul>
+			<a class="guide-link" href="/about">New here? See how HabitLoop works</a>
 		</div>
 
 		<div class="hero-art" aria-hidden="true">
@@ -304,6 +305,14 @@
 		margin: var(--hl-space-6) 0 0;
 		padding: 0;
 		list-style: none;
+	}
+
+	.guide-link {
+		display: inline-flex;
+		margin-top: var(--hl-space-4);
+		font-weight: 700;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
 	}
 
 	.feature-chips li {

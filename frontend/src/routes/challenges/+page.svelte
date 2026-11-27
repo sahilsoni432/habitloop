@@ -216,7 +216,7 @@
 								{/if}
 							<span class="completion-chip"><span aria-hidden="true">🔥</span> {challenge.doneDays} completion days</span>
 						</div>
-							{#if challenge.isMember && challenge.memberActivityId}
+							{#if challenge.isMember && challenge.memberActivityId && !challenge.memberActivityMissing}
 								<div class="member-progress">
 									<strong>Counts: {challenge.memberActivityName ?? 'your habit'}</strong>
 									<span>{challenge.myDoneDays} / {status.totalDays} days done</span>
@@ -228,7 +228,9 @@
 							{/if}
 					</div>
 					{#if challenge.isMember}
-							{#if challenge.memberActivityId}
+							{#if challenge.memberActivityMissing}
+								<p class="field-error linked-habit-missing" role="status">Your linked habit was deleted — leave and rejoin with another habit.</p>
+							{:else if challenge.memberActivityId}
 								<form class="log-challenge-form" method="POST" action="?/logToday" data-form-id={`log-today-${challenge.id}`} use:enhance={enhanceChallenges}>
 									<input type="hidden" name="challengeId" value={challenge.id} />
 									<input type="hidden" name="activityId" value={challenge.memberActivityId} />
@@ -296,6 +298,7 @@
 	.challenge-content { padding: 0.7rem 0; }
 	.challenge-content :global(h2) { font-size: 1.3rem; }
 	.challenge-content :global(button) { margin-top: 0.5rem; }
+	.linked-habit-missing { margin: 0.25rem 0 0.75rem; }
 	.challenge-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
 	.days-left { background: var(--hl-lemon); color: var(--hl-lemon-strong); }
 	.participant-stack { display: inline-flex; align-items: center; padding-left: 0.2rem; }

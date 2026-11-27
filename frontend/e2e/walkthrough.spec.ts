@@ -71,6 +71,43 @@ function activityCard(page: import('@playwright/test').Page, name: string) {
 	});
 }
 
+test('the public guide loads while logged out', async ({ page }) => {
+	const apiRequests: string[] = [];
+	page.on('request', (request) => {
+		if (new URL(request.url()).pathname.startsWith('/api/')) apiRequests.push(request.url());
+	});
+
+	const response = await page.goto('/about');
+	expect(response?.status()).toBe(200);
+	await expect(page).toHaveURL(/\/about$/);
+	await expect(page.getByRole('heading', { name: /A little guide to HabitLoop/ })).toBeVisible();
+	await expect(page.locator('.signed-out-guide')).toHaveText('Guide');
+	await expect(page.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/onboarding');
+	await expect(page.getByRole('link', { name: 'Sign up' })).toHaveAttribute(
+		'href',
+		'/onboarding?mode=signup'
+	);
+	await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0);
+	await expect(page.locator('.mobile-tabs')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Log out' })).toHaveCount(0);
+	await expect(page.locator('.hero-cta')).toHaveAttribute(
+		'href',
+		'/onboarding?mode=signup'
+	);
+	expect(apiRequests).toEqual([]);
+
+	for (const width of [375, 768, 1280]) {
+		await page.setViewportSize({ width, height: 900 });
+		const dimensions = await page.evaluate(() => ({
+			documentWidth: document.documentElement.scrollWidth,
+			viewportWidth: document.documentElement.clientWidth
+		}));
+		expect(dimensions.documentWidth, `/about overflows at ${width}px`).toBeLessThanOrEqual(
+			dimensions.viewportWidth
+		);
+	}
+});
+
 test('register, build habits, review analytics, and accept a timing recommendation', async ({ page }) => {
 	const consoleErrors: string[] = [];
 	page.on('console', (message) => {
@@ -90,6 +127,11 @@ test('register, build habits, review analytics, and accept a timing recommendati
 	await page.getByRole('button', { name: 'Create account' }).click();
 	await expect(page).toHaveURL(/\/dashboard$/);
 	await expect(page.getByRole('heading', { name: /Hey HabitLoop/ })).toBeVisible();
+	await page.goto('/about');
+	await expect(page.getByLabel('Signed-in account')).toContainText('HabitLoop Demo');
+	await expect(page.locator('.avatar')).toHaveText('HD');
+	await expect(page.locator('.hero-cta')).toHaveAttribute('href', '/dashboard');
+	await page.goto('/dashboard');
 
 	const preferredTime = await page.evaluate(() => (new Date().getHours() + 12) % 24);
 

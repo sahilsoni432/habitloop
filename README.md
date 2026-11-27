@@ -151,6 +151,7 @@ SQS does not guarantee message order. The analytics calculations tolerate reorde
 - **Tenant isolation:** tenant-scoped records and queries support multiple tenants within the services, but the model relies on correct claim validation and scoping rather than a separate database per tenant.
 - **Event-driven processing:** async SQS consumers decouple ingestion from activity and analytics updates, but those views can lag and consumers must tolerate duplicate delivery. Ordering is not guaranteed.
 - **Network separation:** Compose uses its default shared network; the gateway routes API paths, but service ports are also published to the host. This local topology does not provide production network segmentation.
+- **Free-tier networking:** the dev VPC routes ECS app subnets through the internet gateway and assigns public IPs to avoid NAT gateway cost; production routes app subnets through a NAT gateway, as shown in the architecture diagram.
 - **Service data ownership:** each relational service has its own database; analytics is stored in DynamoDB. Cross-service reads (including recommendation refresh) use REST rather than shared database access.
 
 ## Frontend
@@ -176,3 +177,7 @@ docs/                         Documentation
 - [Local setup](docs/SETUP.md)
 - [API reference and OpenAPI exports](docs/api/)
 - [Screenshot walkthrough](docs/WALKTHROUGH.md)
+
+## AWS deployment
+
+Follow the [AWS deployment guide](docs/DEPLOYMENT.md) and see the [network diagram](docs/architecture/network-diagram.drawio).

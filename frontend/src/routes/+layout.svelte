@@ -14,6 +14,7 @@
 
 	let { data, children }: LayoutProps = $props();
 	const onOnboarding = $derived(page.url.pathname.startsWith('/onboarding'));
+	const onAbout = $derived(page.url.pathname === '/about');
 
 	function initials(name: string): string {
 		const words = name.trim().split(/\s+/).filter(Boolean);
@@ -41,7 +42,11 @@
 {#if !onOnboarding}
 	<header class="shell-header">
 		<div class="header-inner">
-			<a class="brand" href="/dashboard" aria-label="HabitLoop dashboard">
+			<a
+				class="brand"
+				href={data.session ? '/dashboard' : '/about'}
+				aria-label={data.session ? 'HabitLoop dashboard' : 'HabitLoop guide'}
+			>
 				<span class="brand-mark" aria-hidden="true">
 					<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4">
 						<path d="M25.5 11A10.5 10.5 0 0 0 7 7.5L5 10" />
@@ -52,7 +57,8 @@
 				<span>HabitLoop</span>
 			</a>
 
-			<nav class="main-nav" aria-label="Main navigation">
+			{#if data.session}
+				<nav class="main-nav" aria-label="Main navigation">
 				<a
 					href="/dashboard"
 					class:active={page.url.pathname === '/dashboard'}
@@ -94,7 +100,18 @@
 					</svg>
 					Recommendations
 				</a>
-			</nav>
+				<a
+					href="/about"
+					class:active={page.url.pathname === '/about'}
+					aria-current={page.url.pathname === '/about' ? 'page' : undefined}
+				>
+					Guide
+				</a>
+				</nav>
+				<a class="guide-mobile" href="/about" aria-label="Guide">?</a>
+			{:else if onAbout}
+				<a class="signed-out-guide" href="/about" aria-current="page">Guide</a>
+			{/if}
 
 			<div class="account">
 				{#if data.session}
@@ -107,14 +124,18 @@
 							{data.profile?.displayName || 'Your account'}
 						</strong>
 					</div>
+					<form method="POST" action="/onboarding?/logout" use:enhance>
+						<button class="btn btn-ghost btn-sm" type="submit">Log out</button>
+					</form>
+				{:else if onAbout}
+					<a class="btn btn-ghost btn-sm" href="/onboarding">Log in</a>
+					<a class="btn btn-primary btn-sm" href="/onboarding?mode=signup">Sign up</a>
 				{/if}
-				<form method="POST" action="/onboarding?/logout" use:enhance>
-					<button class="btn btn-ghost btn-sm" type="submit">Log out</button>
-				</form>
 			</div>
 		</div>
 	</header>
-	<nav class="mobile-tabs" aria-label="Main navigation">
+	{#if data.session}
+		<nav class="mobile-tabs" aria-label="Main navigation">
 		<a
 			href="/dashboard"
 			class:active={page.url.pathname.startsWith('/dashboard')}
@@ -156,10 +177,11 @@
 			</svg>
 			<span>Ideas</span>
 		</a>
-	</nav>
+		</nav>
+	{/if}
 {/if}
 
-<main class="app-main" class:with-mobile-tabs={!onOnboarding}>
+<main class="app-main" class:with-mobile-tabs={!onOnboarding && Boolean(data.session)}>
 	{@render children()}
 </main>
 <Flash />
@@ -242,6 +264,26 @@
 	.main-nav svg {
 		width: 1.1rem;
 		height: 1.1rem;
+	}
+
+	.signed-out-guide {
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		padding: var(--hl-space-2) var(--hl-space-3);
+		border-radius: 999px;
+		color: var(--hl-primary-strong);
+		font-size: var(--hl-font-size-sm);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.signed-out-guide:hover {
+		background: var(--hl-primary-soft);
+	}
+
+	.guide-mobile {
+		display: none;
 	}
 
 	.account {
@@ -329,6 +371,21 @@
 			display: none;
 		}
 
+		.guide-mobile {
+			display: grid;
+			width: 2.5rem;
+			height: 2.5rem;
+			flex: 0 0 2.5rem;
+			place-items: center;
+			border: 2px solid var(--hl-peach-border);
+			border-radius: 50%;
+			background: var(--hl-peach);
+			color: var(--hl-peach-strong);
+			font-size: 1.2rem;
+			font-weight: 800;
+			text-decoration: none;
+		}
+
 		.account {
 			margin-left: auto;
 		}
@@ -379,6 +436,30 @@
 
 		.app-main.with-mobile-tabs {
 			padding-bottom: calc(80px + env(safe-area-inset-bottom));
+		}
+	}
+
+	@media (max-width: 400px) {
+		.header-inner {
+			gap: var(--hl-space-1);
+		}
+
+		.account {
+			gap: var(--hl-space-1);
+		}
+
+		.account .btn {
+			padding-inline: var(--hl-space-2);
+		}
+
+		.display-name {
+			display: none;
+		}
+	}
+
+	@media (max-width: 400px) {
+		.display-name {
+			display: none;
 		}
 	}
 </style>

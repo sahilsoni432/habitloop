@@ -42,10 +42,14 @@ The screenshots below are produced by `npm run walkthrough` in `frontend/`. The 
 
     ![Reading activity completed](walkthrough/10-complete-reading.png)
 
-11. **Log progress from a challenge.** Create an active habit and a challenge linked to it, then use “✓ Log today”. The challenge card updates to “Done today” from the activity log.
+11. **Delete a habit.** Remove a habit from the dashboard and verify it no longer appears in the active habit list.
+
+    ![Habit deleted](walkthrough/11-delete-habit.png)
+
+12. **Log progress from a challenge.** Create an active habit and a challenge linked to it, then use “✓ Log today”. The challenge card updates to “Done today” from the activity log.
 
     ![Challenge progress logged today](walkthrough/12-challenge-log-today.png)
 
-12. **Delete the owner’s challenge.** Open the challenge’s ⋯ menu, confirm “Delete challenge”, and verify the card disappears.
+13. **Delete the owner’s challenge.** Open the challenge’s ⋯ menu, confirm “Delete challenge”, and verify the card disappears.
 
     ![Challenge deleted](walkthrough/13-delete-challenge.png)
