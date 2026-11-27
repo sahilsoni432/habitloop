@@ -14,3 +14,9 @@ variable "service_desired_count" {
   type        = number
   default     = 0
 }
+
+variable "alert_email" {
+  description = "Optional email address subscribed to development CloudWatch alarms."
+  type        = string
+  default     = ""
+}

@@ -3,9 +3,19 @@ output "cluster_arn" {
   value       = aws_ecs_cluster.this.arn
 }
 
+output "cluster_name" {
+  description = "Name of the HabitLoop ECS cluster."
+  value       = aws_ecs_cluster.this.name
+}
+
 output "service_names" {
   description = "ECS service names keyed by workload."
   value       = { for name, service in aws_ecs_service.this : name => service.name }
+}
+
+output "service_log_group_names" {
+  description = "CloudWatch log group names keyed by workload."
+  value       = { for name, log_group in aws_cloudwatch_log_group.service : name => log_group.name }
 }
 
 output "db_init_task_definition_arn" {

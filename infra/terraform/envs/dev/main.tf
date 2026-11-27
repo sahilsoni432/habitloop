@@ -83,6 +83,20 @@ module "ecs" {
   web_target_group_arn         = module.alb.web_target_group_arn
 }
 
+module "observability" {
+  source = "../../modules/observability"
+
+  name_prefix               = "habitloop-dev"
+  alert_email               = var.alert_email
+  alb_arn_suffix            = module.alb.load_balancer_arn_suffix
+  target_group_arn_suffixes = module.alb.target_group_arn_suffixes
+  ecs_cluster_name          = module.ecs.cluster_name
+  ecs_service_names         = module.ecs.service_names
+  gateway_log_group_name    = module.ecs.service_log_group_names["gateway"]
+  queue_names               = module.messaging.queue_names
+  lambda_function_name      = module.messaging.normalizer_function_name
+}
+
 resource "aws_security_group" "rds" {
   name        = "habitloop-dev-rds-sg"
   description = "Postgres ingress from application services"
