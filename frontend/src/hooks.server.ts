@@ -6,7 +6,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.session = token ? decodeSession(token) : null;
 
 	if (token && !event.locals.session) {
-		event.cookies.delete('hl_token', { path: '/' });
+		event.cookies.delete('hl_token', {
+			path: '/',
+			secure: event.url.protocol === 'https:'
+		});
 	}
 
 	const pathname = event.url.pathname;

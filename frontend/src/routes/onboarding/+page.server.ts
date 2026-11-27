@@ -1,4 +1,3 @@
-import { dev } from '$app/environment';
 import { fail, redirect, type Actions, type RequestEvent } from '@sveltejs/kit';
 import { api, ApiProblemError } from '$lib/server/api';
 import { decodeSession } from '$lib/server/session';
@@ -63,7 +62,7 @@ async function authenticate(event: RequestEvent, action: 'login' | 'signup') {
 		event.cookies.set('hl_token', result.accessToken, {
 			httpOnly: true,
 			sameSite: 'lax',
-			secure: !dev,
+			secure: event.url.protocol === 'https:',
 			path: '/',
 			maxAge: 3600
 		});
@@ -80,8 +79,11 @@ async function authenticate(event: RequestEvent, action: 'login' | 'signup') {
 export const actions: Actions = {
 	signup: (event) => authenticate(event, 'signup'),
 	login: (event) => authenticate(event, 'login'),
-	logout: ({ cookies }) => {
-		cookies.delete('hl_token', { path: '/' });
+	logout: (event) => {
+		event.cookies.delete('hl_token', {
+			path: '/',
+			secure: event.url.protocol === 'https:'
+		});
 		redirect(303, '/onboarding');
 	}
 };
