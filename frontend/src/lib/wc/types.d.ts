@@ -21,7 +21,6 @@ declare global {
 				currentStreak?: number;
 				longestStreak?: number;
 				schedule?: string;
-				'onactivity-log'?: (event: CustomEvent<Record<string, never>>) => void;
 			};
 			'hl-challenge-card': {
 				'challenge-id'?: string;
@@ -60,7 +59,6 @@ declare global {
 				currentStreak?: number;
 				longestStreak?: number;
 				schedule?: string;
-				'onactivity-log'?: (event: CustomEvent<Record<string, never>>) => void;
 			};
 			'hl-challenge-card': {
 				'challenge-id'?: string;

@@ -94,5 +94,11 @@ export interface TrendCount {
 export function toChartData(trends: TrendCount[]): ChartDatum[] {
 	return [...trends]
 		.sort((left, right) => left.date.localeCompare(right.date))
-		.map(({ date, done }) => ({ label: date.slice(5), value: done }));
+		.map(({ date, done }) => {
+			const [year, month, day] = date.split('-').map(Number);
+			const monthName = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(
+				new Date(Date.UTC(year, month - 1, day))
+			);
+			return { label: `${day} ${monthName}`, value: done };
+		});
 }

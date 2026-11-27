@@ -33,6 +33,23 @@ export interface ScheduleDisplay {
 	timezone: string;
 }
 
+export function formatTime(time: string | Date): string {
+	if (time instanceof Date) {
+		if (Number.isNaN(time.getTime())) {
+			throw new Error('Cannot format an invalid date as a time.');
+		}
+		return new Intl.DateTimeFormat('en-GB', {
+			hour: '2-digit',
+			minute: '2-digit',
+			hour12: false
+		}).format(time);
+	}
+
+	const match = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/.exec(time);
+	if (!match) throw new Error('Time must be a valid HH:mm or HH:mm:ss value.');
+	return `${match[1]}:${match[2]}`;
+}
+
 export interface RecommendationStatusItem {
 	status: 'PENDING' | 'ACCEPTED' | 'DISMISSED';
 }
@@ -110,7 +127,7 @@ export function formatSchedule(schedule: ScheduleDisplay): string {
 		schedule.frequency === 'DAILY'
 			? 'Every day'
 			: days.join(', ') || schedule.frequency.toLowerCase();
-	return `${label} at ${schedule.preferredTime.slice(0, 5)} (${schedule.timezone})`;
+	return `${label} at ${formatTime(schedule.preferredTime)} (${schedule.timezone})`;
 }
 
 export function confidencePercent(confidence: number): number {

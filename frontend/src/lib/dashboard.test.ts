@@ -61,8 +61,8 @@ describe('dashboard helpers', () => {
 				{ date: '2024-03-01', done: 2, missed: 0 }
 			])
 		).toEqual([
-			{ label: '03-01', value: 2 },
-			{ label: '03-02', value: 3 }
+			{ label: '1 Mar', value: 2 },
+			{ label: '2 Mar', value: 3 }
 		]);
 	});
 });

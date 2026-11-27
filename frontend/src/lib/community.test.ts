@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	confidencePercent,
+	formatTime,
 	formatSchedule,
 	groupRecommendations,
 	parseAcceptInviteForm,
@@ -47,6 +48,13 @@ describe('community helpers', () => {
 		formData.set('provider', 'UNKNOWN');
 		formData.set('activityId', 'activity-1');
 		expect(parseIntegrationLinkForm(formData)).toMatchObject({ ok: false });
+	});
+
+	it('formats times as 24-hour HH:mm', () => {
+		expect(formatTime('08:30:45')).toBe('08:30');
+		expect(formatTime('23:32')).toBe('23:32');
+		expect(formatTime(new Date(2026, 10, 27, 23, 32))).toBe('23:32');
+		expect(() => formatTime('25:61:00')).toThrow('Time must be a valid HH:mm or HH:mm:ss value.');
 	});
 
 	it('formats schedules and groups recommendations by status', () => {

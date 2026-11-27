@@ -4,6 +4,7 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageProps } from './$types';
 	import { toChartData } from '$lib/dashboard';
+	import { formatTime } from '$lib/community';
 	import { dashboardState } from '$lib/state/dashboard.svelte';
 	import type { ChartDatum } from '$lib/wc/hl-chart-widget';
 
@@ -46,7 +47,7 @@
 			.filter((day): day is string => Boolean(day));
 		const frequency = activity.frequency.toLowerCase();
 		const daysText = activity.frequency === 'DAILY' ? 'Every day' : days.join(', ');
-		return `${daysText || frequency} at ${activity.preferredTime} (${activity.timezone})`;
+		return `${daysText || frequency} at ${formatTime(activity.preferredTime)} (${activity.timezone})`;
 	}
 
 	$effect(() => {
@@ -76,7 +77,7 @@
 	<p class="notice" role="status">Analytics are temporarily unavailable. Activity actions are still available.</p>
 {/if}
 {#if dashboardState.lastRefreshedAt}
-	<p class="refreshed">Last refreshed: {dashboardState.lastRefreshedAt.toLocaleTimeString()}</p>
+	<p class="refreshed">Last refreshed: {formatTime(dashboardState.lastRefreshedAt)}</p>
 {/if}
 
 <section class="create-activity" aria-labelledby="create-heading">

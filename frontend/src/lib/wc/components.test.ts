@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 describe('HabitLoop web components', () => {
-	it('renders an activity summary and emits activity-log', async () => {
+	it('renders an activity summary without page-level action controls', async () => {
 		const element = new HlActivitySummary();
 		element.heading = 'Morning routine';
 		element.completed = 2;
@@ -18,13 +18,8 @@ describe('HabitLoop web components', () => {
 		document.body.append(element);
 		await element.updateComplete;
 
-		const logged = new Promise<CustomEvent>((resolve) =>
-			element.addEventListener('activity-log', (event) => resolve(event as CustomEvent), { once: true })
-		);
-		element.shadowRoot?.querySelector('button')?.click();
-
 		expect(element.shadowRoot?.textContent).toContain('Morning routine');
-		expect((await logged).detail).toEqual({});
+		expect(element.shadowRoot?.querySelector('button')).toBeNull();
 	});
 
 	it('renders a challenge card and emits its challenge id', async () => {
@@ -71,6 +66,10 @@ describe('HabitLoop web components', () => {
 		element.shadowRoot?.querySelector('g')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
 		expect(element.shadowRoot?.querySelector('svg')).not.toBeNull();
+		expect(element.shadowRoot?.querySelector('svg')?.getAttribute('aria-label')).toBe('Activity trends');
+		expect(element.shadowRoot?.querySelector('svg title')?.textContent).toBe('Activity trends');
+		expect(Array.from(element.shadowRoot?.querySelectorAll('text') ?? []).map((text) => text.textContent))
+			.toEqual(['3', 'Mon']);
 		const bars = Array.from(element.shadowRoot?.querySelectorAll('rect') ?? []);
 		expect(bars.length).toBeGreaterThan(0);
 		expect(bars.every((bar) => bar.namespaceURI === 'http://www.w3.org/2000/svg')).toBe(true);

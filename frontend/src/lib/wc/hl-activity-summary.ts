@@ -18,7 +18,6 @@ export class HlActivitySummary extends LitElement {
 		:host { display: block; }
 		article { border: 1px solid #d5deeb; border-radius: 0.75rem; padding: 1rem; }
 		h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
-		button { margin-top: 0.75rem; }
 	`;
 
 	declare heading: string;
@@ -54,14 +53,7 @@ export class HlActivitySummary extends LitElement {
 				<p>${Math.round(this.completionRate * 100)}% completion</p>
 				<p>${this.currentStreak} day current streak | ${this.longestStreak} day longest streak</p>
 				<p>Schedule: ${this.schedule}</p>
-				<button type="button" @click=${this.logActivity}>Log activity</button>
 			</article>
 		`;
-	}
-
-	private logActivity() {
-		this.dispatchEvent(
-			new CustomEvent('activity-log', { detail: {}, bubbles: true, composed: true })
-		);
 	}
 }

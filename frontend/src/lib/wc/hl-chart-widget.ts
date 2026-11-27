@@ -15,9 +15,11 @@ export class HlChartWidget extends LitElement {
 		:host { display: block; }
 		figure { border: 1px solid #d5deeb; border-radius: 0.75rem; margin: 0; padding: 1rem; }
 		figcaption { font-weight: 600; margin-bottom: 0.75rem; }
-		svg { display: block; max-width: 100%; }
+		svg { display: block; width: 100%; max-width: 980px; max-height: 220px; height: auto; }
 		rect { fill: #3c72bd; }
-		text { fill: #203047; font-size: 10px; }
+		text { fill: #203047; text-anchor: middle; }
+		.value { font-size: 14px; font-weight: 600; }
+		.label { font-size: 12px; }
 	`;
 
 	declare title: string;
@@ -31,7 +33,13 @@ export class HlChartWidget extends LitElement {
 
 	render() {
 		const max = Math.max(1, ...this.data.map(({ value }) => Math.max(0, value)));
-		const barWidth = this.data.length > 0 ? 240 / this.data.length : 0;
+		const chartWidth = 980;
+		const baseline = 170;
+		const maxBarHeight = 120;
+		const sidePadding = 24;
+		const plotWidth = chartWidth - sidePadding * 2;
+		const slotWidth = this.data.length > 0 ? plotWidth / this.data.length : 0;
+		const barWidth = Math.min(34, slotWidth * 0.68);
 
 		return html`
 			<figure>
@@ -39,10 +47,12 @@ export class HlChartWidget extends LitElement {
 				${this.data.length === 0
 					? html`<p>No chart data available</p>`
 					: svg`
-							<svg viewBox="0 0 260 140" role="img" aria-label=${this.title}>
+							<svg viewBox="0 0 980 220" role="img" aria-label=${this.title}>
+								<title>${this.title}</title>
 								${this.data.map((item, index) => {
-									const height = Math.max(0, item.value) / max * 100;
-									const x = 10 + index * barWidth;
+									const height = Math.max(0, item.value) / max * maxBarHeight;
+									const center = sidePadding + index * slotWidth + slotWidth / 2;
+									const x = center - barWidth / 2;
 									return svg`
 										<g
 											@click=${() => this.select(item)}
@@ -51,8 +61,9 @@ export class HlChartWidget extends LitElement {
 											role="button"
 											aria-label=${`${item.label}: ${item.value}`}
 										>
-											<rect x=${x} y=${110 - height} width=${Math.max(1, barWidth - 8)} height=${height} />
-											<text x=${x} y="128">${item.label}</text>
+											<rect x=${x} y=${baseline - height} width=${barWidth} height=${height} />
+											<text class="value" x=${center} y=${Math.max(16, baseline - height - 8)}>${item.value}</text>
+											<text class="label" x=${center} y=${baseline + 26}>${item.label}</text>
 										</g>
 									`;
 								})}
