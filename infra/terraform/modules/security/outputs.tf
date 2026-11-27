@@ -6,10 +6,6 @@ output "app_security_group_id" {
   value = aws_security_group.app.id
 }
 
-output "lambda_security_group_id" {
-  value = aws_security_group.lambda.id
-}
-
 output "ecs_task_execution_role_arn" {
   value = aws_iam_role.ecs_task_execution.arn
 }

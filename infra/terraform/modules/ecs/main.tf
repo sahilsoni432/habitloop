@@ -225,7 +225,7 @@ resource "aws_ecs_service" "this" {
   network_configuration {
     subnets          = var.private_app_subnet_ids
     security_groups  = [var.app_security_group_id]
-    assign_public_ip = false
+    assign_public_ip = true
   }
 
   service_connect_configuration {

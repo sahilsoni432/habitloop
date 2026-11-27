@@ -24,17 +24,14 @@ module "data" {
 module "security" {
   source = "../../modules/security"
 
-  name_prefix            = "habitloop-dev"
-  vpc_id                 = module.network.vpc_id
-  private_app_subnet_ids = module.network.private_app_subnet_ids
+  name_prefix = "habitloop-dev"
+  vpc_id      = module.network.vpc_id
 }
 
 module "messaging" {
   source = "../../modules/messaging"
 
   name_prefix                = "habitloop-dev"
-  private_app_subnet_ids     = module.network.private_app_subnet_ids
-  lambda_security_group_id   = module.security.lambda_security_group_id
   normalizer_lambda_role_arn = module.security.normalizer_lambda_role_arn
 }
 

@@ -259,11 +259,6 @@ resource "aws_lambda_function" "normalizer" {
   memory_size      = 512
   timeout          = 30
 
-  vpc_config {
-    subnet_ids         = var.private_app_subnet_ids
-    security_group_ids = [var.lambda_security_group_id]
-  }
-
   environment {
     variables = {
       EVENT_BUS_NAME = aws_cloudwatch_event_bus.habitloop.name

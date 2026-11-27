@@ -68,25 +68,8 @@ resource "aws_subnet" "private_data" {
   }
 }
 
-resource "aws_eip" "nat" {
-  domain = "vpc"
-
-  tags = {
-    Name = "${var.name_prefix}-nat-eip"
-  }
-}
-
-# Cost choice: one NAT gateway is used in AZ-a; app subnets in AZ-b route through it.
-resource "aws_nat_gateway" "this" {
-  allocation_id = aws_eip.nat.id
-  subnet_id     = aws_subnet.public[0].id
-
-  depends_on = [aws_internet_gateway.this]
-
-  tags = {
-    Name = "${var.name_prefix}-nat-a"
-  }
-}
+# Free-tier choice: ECS tasks use public IPs and route through the internet gateway.
+# Production would use a NAT gateway so app subnets have outbound-only internet access.
 
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.this.id
@@ -105,8 +88,8 @@ resource "aws_route_table" "private_app" {
   vpc_id = aws_vpc.this.id
 
   route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.this.id
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.this.id
   }
 
   tags = {
