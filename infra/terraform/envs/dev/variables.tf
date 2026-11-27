@@ -15,6 +15,12 @@ variable "service_desired_count" {
   default     = 0
 }
 
+variable "enable_cloudfront" {
+  description = "Whether to create a CloudFront distribution for the frontend."
+  type        = bool
+  default     = false
+}
+
 variable "alert_email" {
   description = "Optional email address subscribed to development CloudWatch alarms."
   type        = string

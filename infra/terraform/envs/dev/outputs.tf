@@ -82,7 +82,7 @@ output "alb_dns_name" {
 
 output "app_url" {
   description = "Public URL of the HabitLoop application."
-  value       = "https://${module.frontend.distribution_domain_name}"
+  value       = var.enable_cloudfront ? "https://${module.frontend.distribution_domain_name}" : "http://${module.alb.load_balancer_dns_name}"
 }
 
 output "frontend_bucket_name" {

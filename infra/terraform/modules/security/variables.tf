@@ -8,3 +8,8 @@ variable "vpc_id" {
   description = "VPC in which security groups are created."
   type        = string
 }
+
+variable "enable_cloudfront" {
+  description = "Whether ALB ingress should be restricted to CloudFront."
+  type        = bool
+}

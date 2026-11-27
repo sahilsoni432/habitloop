@@ -92,10 +92,14 @@ resource "aws_lb_listener_rule" "integration" {
     }
   }
 
-  condition {
-    http_header {
-      http_header_name = "X-Origin-Verify"
-      values           = [random_password.origin_verify.result]
+  dynamic "condition" {
+    for_each = var.enable_cloudfront ? [1] : []
+
+    content {
+      http_header {
+        http_header_name = "X-Origin-Verify"
+        values           = [random_password.origin_verify.result]
+      }
     }
   }
 }
@@ -115,10 +119,14 @@ resource "aws_lb_listener_rule" "web" {
     }
   }
 
-  condition {
-    http_header {
-      http_header_name = "X-Origin-Verify"
-      values           = [random_password.origin_verify.result]
+  dynamic "condition" {
+    for_each = var.enable_cloudfront ? [1] : []
+
+    content {
+      http_header {
+        http_header_name = "X-Origin-Verify"
+        values           = [random_password.origin_verify.result]
+      }
     }
   }
 }

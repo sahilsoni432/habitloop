@@ -1,11 +1,11 @@
 output "distribution_domain_name" {
   description = "CloudFront distribution domain name."
-  value       = aws_cloudfront_distribution.frontend.domain_name
+  value       = var.enable_cloudfront ? aws_cloudfront_distribution.frontend[0].domain_name : null
 }
 
 output "distribution_id" {
   description = "CloudFront distribution ID."
-  value       = aws_cloudfront_distribution.frontend.id
+  value       = var.enable_cloudfront ? aws_cloudfront_distribution.frontend[0].id : null
 }
 
 output "bucket_name" {

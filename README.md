@@ -181,3 +181,5 @@ docs/                         Documentation
 ## AWS deployment
 
 Follow the [AWS deployment guide](docs/DEPLOYMENT.md) and see the [network diagram](docs/architecture/network-diagram.drawio).
+
+CloudFront creation may be blocked until AWS account verification is complete. The dev default falls back to the public ALB over HTTP; after verification, enable CloudFront with `-var="enable_cloudfront=true"` on Terraform applies.

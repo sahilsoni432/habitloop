@@ -1,5 +1,6 @@
 data "aws_ec2_managed_prefix_list" "cloudfront" {
-  name = "com.amazonaws.global.cloudfront.origin-facing"
+  count = var.enable_cloudfront ? 1 : 0
+  name  = "com.amazonaws.global.cloudfront.origin-facing"
 }
 
 resource "aws_security_group" "alb" {
@@ -7,13 +8,28 @@ resource "aws_security_group" "alb" {
   description = "ALB ingress from CloudFront managed prefix list"
   vpc_id      = var.vpc_id
 
-  # TLS terminates at CloudFront; one origin-facing prefix-list reference also stays within the SG rule quota.
-  ingress {
-    description     = "HTTP from CloudFront; TLS terminates at CloudFront"
-    from_port       = 80
-    to_port         = 80
-    protocol        = "tcp"
-    prefix_list_ids = [data.aws_ec2_managed_prefix_list.cloudfront.id]
+  dynamic "ingress" {
+    for_each = var.enable_cloudfront ? [1] : []
+
+    content {
+      description     = "HTTP from CloudFront; TLS terminates at CloudFront"
+      from_port       = 80
+      to_port         = 80
+      protocol        = "tcp"
+      prefix_list_ids = [data.aws_ec2_managed_prefix_list.cloudfront[0].id]
+    }
+  }
+
+  dynamic "ingress" {
+    for_each = var.enable_cloudfront ? [] : [1]
+
+    content {
+      description = "HTTP from the internet; CloudFront disabled"
+      from_port   = 80
+      to_port     = 80
+      protocol    = "tcp"
+      cidr_blocks = ["0.0.0.0/0"]
+    }
   }
 
   egress {

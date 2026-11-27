@@ -286,7 +286,8 @@ resource "aws_cloudwatch_event_target" "device_events_to_normalizer" {
   arn            = aws_lambda_function.normalizer.arn
 
   retry_policy {
-    maximum_retry_attempts = 2
+    maximum_event_age_in_seconds = 3600
+    maximum_retry_attempts       = 2
   }
 
   dead_letter_config {

@@ -24,8 +24,9 @@ module "data" {
 module "security" {
   source = "../../modules/security"
 
-  name_prefix = "habitloop-dev"
-  vpc_id      = module.network.vpc_id
+  name_prefix       = "habitloop-dev"
+  vpc_id            = module.network.vpc_id
+  enable_cloudfront = var.enable_cloudfront
 }
 
 module "messaging" {
@@ -51,6 +52,7 @@ module "alb" {
   vpc_id                = module.network.vpc_id
   public_subnet_ids     = module.network.public_subnet_ids
   alb_security_group_id = module.security.alb_security_group_id
+  enable_cloudfront     = var.enable_cloudfront
 }
 
 module "frontend" {
@@ -59,6 +61,7 @@ module "frontend" {
   name_prefix                    = "habitloop-dev"
   alb_domain_name                = module.alb.load_balancer_dns_name
   alb_origin_verify_header_value = module.alb.origin_verify_header_value
+  enable_cloudfront              = var.enable_cloudfront
 }
 
 module "ecs" {
@@ -70,7 +73,7 @@ module "ecs" {
   image_repository_urls        = module.ecr.repository_urls
   image_tag                    = var.image_tag
   service_desired_count        = var.service_desired_count
-  public_origin                = "https://${module.frontend.distribution_domain_name}"
+  public_origin                = var.enable_cloudfront ? "https://${module.frontend.distribution_domain_name}" : "http://${module.alb.load_balancer_dns_name}"
   task_execution_role_arn      = module.security.ecs_task_execution_role_arn
   task_role_arns               = module.security.ecs_task_role_arns
   jwt_secret_arn               = module.secrets.jwt_secret_arn

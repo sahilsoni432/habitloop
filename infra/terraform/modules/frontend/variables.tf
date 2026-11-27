@@ -13,3 +13,8 @@ variable "alb_origin_verify_header_value" {
   type        = string
   sensitive   = true
 }
+
+variable "enable_cloudfront" {
+  description = "Whether to create CloudFront and its S3 origin access policy."
+  type        = bool
+}

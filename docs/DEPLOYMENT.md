@@ -11,6 +11,8 @@ This guide deploys the HabitLoop development environment in `ap-south-1`. The Te
 
 Free Plan credits are limited and do not guarantee a zero-cost deployment. Review current AWS pricing and billing, and destroy the environment when you are finished.
 
+Some AWS accounts cannot create CloudFront distributions until account verification is complete. The dev environment defaults to `enable_cloudfront=false`, so it uses the public ALB over HTTP instead; this fallback is not HTTPS. The S3 bucket remains private and frontend uploads still work. After AWS verifies the account, enable CloudFront with `-var="enable_cloudfront=true"` on Terraform applies. Keep passing the flag on future applies (or set it in an untracked `terraform.tfvars`) so Terraform does not disable CloudFront again.
+
 Set the region and run these commands from the repository root in Bash:
 
 ```bash
@@ -71,7 +73,18 @@ The image scripts use this short Git revision as the immutable image tag and ski
    terraform -chdir="$TF_DIR" output -raw app_url
    ```
 
-   Open the printed `app_url` in a browser. CloudFront distribution and ECS startup can take several minutes.
+   Open the printed `app_url` in a browser. ECS startup can take several minutes. If CloudFront is enabled, distribution deployment can also take several minutes.
+
+To enable CloudFront later, after AWS account verification, apply with the same image tag and desired service count:
+
+```bash
+terraform -chdir="$TF_DIR" apply \
+  -var="image_tag=${IMAGE_TAG}" \
+  -var="service_desired_count=1" \
+  -var="enable_cloudfront=true"
+```
+
+Terraform then creates the distribution and S3 origin access policy, restricts ALB ingress to CloudFront, and changes `app_url` to the HTTPS CloudFront URL.
 
 ## Park, wake, and destroy
 
@@ -117,9 +130,9 @@ The delivery checklist maps to these Terraform modules:
 
 ## Security notes
 
-- Browser traffic to CloudFront is HTTPS-only (HTTP viewers are redirected). In the current dev configuration, CloudFront connects to the ALB origin over HTTP; this is not end-to-end TLS.
-- The ALB security group allows ingress from the CloudFront managed prefix list, and its forwarding rules also require the private `X-Origin-Verify` header. Keep the sensitive `origin_verify_header_value` output private.
-- RDS and the frontend S3 bucket use encryption at rest; DynamoDB encryption at rest is enabled by the service default. The S3 bucket blocks public access and CloudFront uses OAC to read frontend objects.
+- With CloudFront enabled, browser traffic to CloudFront is HTTPS-only (HTTP viewers are redirected), while CloudFront connects to the ALB origin over HTTP; this is not end-to-end TLS. With CloudFront disabled, the app is served directly from the public ALB over HTTP.
+- With CloudFront enabled, the ALB security group allows ingress from the CloudFront managed prefix list and listener rules require the private `X-Origin-Verify` header. Without CloudFront, ALB port 80 is open to `0.0.0.0/0` and the listener rules do not require that header. Keep the sensitive `origin_verify_header_value` output private.
+- RDS and the frontend S3 bucket use encryption at rest; DynamoDB encryption at rest is enabled by the service default. The S3 bucket blocks public access; when CloudFront is enabled, OAC grants it access to frontend objects.
 - Keep AWS credentials and Terraform state private. Do not put credentials, tokens, or the origin verification header in source control, screenshots, or shared logs.
 - The development app subnets use public IPs and an Internet Gateway to avoid NAT Gateway cost. The diagram labels a NAT Gateway as the production network design.
 
