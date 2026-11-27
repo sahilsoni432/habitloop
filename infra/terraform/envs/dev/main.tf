@@ -47,6 +47,34 @@ module "execution_secret_access" {
   rds_master_secret_arn        = module.data.rds_master_secret_arn
 }
 
+module "alb" {
+  source = "../../modules/alb"
+
+  name_prefix           = "habitloop-dev"
+  vpc_id                = module.network.vpc_id
+  public_subnet_ids     = module.network.public_subnet_ids
+  alb_security_group_id = module.security.alb_security_group_id
+}
+
+module "ecs" {
+  source = "../../modules/ecs"
+
+  name_prefix                  = "habitloop-dev"
+  private_app_subnet_ids       = module.network.private_app_subnet_ids
+  app_security_group_id        = module.security.app_security_group_id
+  image_repository_urls        = module.ecr.repository_urls
+  image_tag                    = var.image_tag
+  service_desired_count        = var.service_desired_count
+  public_origin                = var.public_origin
+  task_execution_role_arn      = module.security.ecs_task_execution_role_arn
+  task_role_arns               = module.security.ecs_task_role_arns
+  jwt_secret_arn               = module.secrets.jwt_secret_arn
+  rds_master_secret_arn        = module.data.rds_master_secret_arn
+  rds_address                  = module.data.rds_address
+  integration_target_group_arn = module.alb.integration_target_group_arn
+  web_target_group_arn         = module.alb.web_target_group_arn
+}
+
 resource "aws_security_group" "rds" {
   name        = "habitloop-dev-rds-sg"
   description = "Postgres ingress from application services"

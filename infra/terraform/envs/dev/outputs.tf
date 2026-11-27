@@ -74,3 +74,24 @@ output "analytics_events_queue_url" {
 output "normalizer_function_name" {
   value = module.messaging.normalizer_function_name
 }
+
+output "alb_dns_name" {
+  description = "DNS name of the public application load balancer."
+  value       = module.alb.load_balancer_dns_name
+}
+
+output "origin_verify_header_value" {
+  description = "Value CloudFront must send in the X-Origin-Verify header."
+  value       = module.alb.origin_verify_header_value
+  sensitive   = true
+}
+
+output "ecs_cluster_arn" {
+  description = "ARN of the HabitLoop ECS cluster."
+  value       = module.ecs.cluster_arn
+}
+
+output "db_init_task_definition_arn" {
+  description = "Task definition ARN for database initialization."
+  value       = module.ecs.db_init_task_definition_arn
+}
