@@ -150,6 +150,30 @@ Path routing is the same locally (nginx) and in AWS (ALB):
 - **Dashboard refresh:** refresh after every action (`invalidateAll`) and poll every 10 s using `$effect` with cleanup.
 - **Accessibility:** use semantic HTML, label every input and give buttons accessible names.
 
+### 7.1 UI Design System (apply to every page and component)
+
+- **One global stylesheet:** `frontend/src/app.css`, imported once in `+layout.svelte`. It holds design tokens as CSS custom properties on `:root` and shared classes. Pages keep only layout-specific scoped CSS. Never redefine button, input or card styles inside a page.
+- **Tokens (`--hl-*`):**
+  - Colours: primary indigo `#4f46e5` (hover `#4338ca`, soft `#eef2ff`); success `#16a34a`; warning `#d97706`; danger `#dc2626`; text `#0f172a`; muted `#64748b`; border `#e2e8f0`; surface `#ffffff`; page background `#f8fafc`.
+  - Shape: radius 8px for controls, 14px for cards. One soft shadow token.
+  - Spacing scale: 4, 8, 12, 16, 24, 32, 48 px.
+  - Font: `@fontsource-variable/inter` (self-hosted npm package, never a CDN), falling back to `system-ui, sans-serif`. Base 15px; headings use a type scale.
+- **Shared classes:**
+  - `.btn` with `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-danger` and `.btn-sm`;
+  - `.card`, `.badge` (`-success`, `-muted`, `-warning`), `.alert` (`-info`, `-error`, `-success`);
+  - `.field` (label stacked above the control, with optional `.hint` and `.field-error`), `.form-grid`;
+  - `.page-header` (title, subtitle and an optional action on the right), `.stat` (KPI tile), `.empty` (icon, text and CTA), `.chip-group` (toggle chips built from checkboxes).
+- **Lit components** use `var(--hl-…, fallback)` tokens; never hard-code colours.
+- **Patterns:**
+  - Labels always sit above their inputs.
+  - One primary button per section.
+  - Destructive actions need a confirm step.
+  - Show empty states with a CTA and loading/pending states on submit buttons (disable them while submitting).
+  - Selects are fully styled; use no raw browser-default buttons.
+- **Flash messages** belong to the page that produced them and are cleared on navigation (`afterNavigate`). Never share one global flash across routes.
+- **Responsive:** must look right at 375px, 768px and 1280px. Use a max content width of 1120px.
+- **Never use emoji as icons.** Use inline SVG icons (Lucide-style, `stroke="currentColor"`) with `aria-hidden="true"`.
+
 ## 8. Infrastructure (Terraform)
 
 - **Layout:** `infra/terraform/modules/{network,security,ecr,data,secrets,messaging,alb,ecs,frontend,observability}`, with `envs/dev` composing them. Pin provider versions. Every resource gets `Project=HabitLoop` and `Env` tags.
