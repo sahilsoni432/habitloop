@@ -37,3 +37,6 @@ override.tf.json
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local deployment evidence (submitted separately)
+docs/deployment/
