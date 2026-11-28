@@ -79,8 +79,6 @@ The image scripts use this short Git revision as the immutable image tag and ski
 
    Open the printed `app_url` in a browser. ECS startup can take several minutes. If CloudFront is enabled, distribution deployment can also take several minutes.
 
-After AWS verifies the account, set `ENABLE_CLOUDFRONT=true` and keep passing `-var="enable_cloudfront=${ENABLE_CLOUDFRONT}"` on every apply and destroy.
-
 6. Wait for every service to stabilize, force one new deployment per service, and wait for them all to stabilize again. Service Connect peers starting together can miss each other on their first start.
 
    ```bash
@@ -129,29 +127,28 @@ aws logs delete-log-group --region "$AWS_REGION" \
   --log-group-name "/aws/ecs/containerinsights/habitloop-dev-cluster/performance"
 ```
 
-## AWS-1–AWS-11 infrastructure map
+## Infrastructure map
 
-The delivery checklist maps to these Terraform modules:
-
-| Checklist | Infrastructure area | Terraform module |
+| Requirement | Infrastructure area | Terraform module |
 | --- | --- | --- |
-| AWS-1 | VPC, two AZs, subnet tiers, routes, and gateway endpoints | `network` |
-| AWS-2 | Network traffic boundaries and security groups | `network`, `security` |
-| AWS-3 | PostgreSQL and analytics DynamoDB | `data` |
-| AWS-4 | Container image repositories | `ecr` |
-| AWS-5 | ECS Fargate services, database initialization task, and Service Connect | `ecs` |
-| AWS-6 | Application Load Balancer and routing | `alb` |
-| AWS-7 | Frontend S3 bucket, CloudFront, and origin access control | `frontend` |
-| AWS-8 | EventBridge, SQS queues/DLQs, and normalizer Lambda | `messaging` |
-| AWS-9 | Application secrets | `secrets` |
-| AWS-10 | ECS and Lambda IAM roles and permissions | `security` |
-| AWS-11 | CloudWatch logs, dashboard, and alarms | `observability` |
+| Network | VPC, two AZs, subnet tiers, routes, and gateway endpoints | `network` |
+| Security groups | Network traffic boundaries and security groups | `network`, `security` |
+| Data stores | PostgreSQL and analytics DynamoDB | `data` |
+| Container images | Container image repositories | `ecr` |
+| Compute | ECS Fargate services, database initialization task, and Service Connect | `ecs` |
+| Load balancing | Application Load Balancer and routing | `alb` |
+| Frontend delivery | Frontend S3 bucket, CloudFront, and origin access control | `frontend` |
+| Messaging | EventBridge, SQS queues/DLQs, and normalizer Lambda | `messaging` |
+| Secrets | Application secrets | `secrets` |
+| IAM | ECS and Lambda IAM roles and permissions | `security` |
+| Observability | CloudWatch logs, dashboard, and alarms | `observability` |
 
 ## Security notes
 
 - With CloudFront enabled, browser traffic to CloudFront is HTTPS-only (HTTP viewers are redirected), while CloudFront connects to the ALB origin over HTTP; this is not end-to-end TLS. With CloudFront disabled, the app is served directly from the public ALB over HTTP.
 - With CloudFront enabled, the ALB security group allows ingress from the CloudFront managed prefix list and listener rules require the private `X-Origin-Verify` header. Without CloudFront, ALB port 80 is open to `0.0.0.0/0` and the listener rules do not require that header. Keep the sensitive `origin_verify_header_value` output private.
 - RDS and the frontend S3 bucket use encryption at rest; DynamoDB encryption at rest is enabled by the service default. The S3 bucket blocks public access; when CloudFront is enabled, OAC grants it access to frontend objects.
+- SQS queues use SSE-SQS encryption at rest.
 - Keep AWS credentials and Terraform state private. Do not put credentials, tokens, or the origin verification header in source control, screenshots, or shared logs.
 - The development app subnets use public IPs and an Internet Gateway to avoid NAT Gateway cost. The diagram labels a NAT Gateway as the production network design.
 
@@ -164,7 +161,7 @@ The delivery checklist maps to these Terraform modules:
 
 ## Deployment evidence
 
-Console screenshots are submitted separately with the project in docs/deployment/ (not stored in Git).
+Console screenshots in `docs/deployment/` and `HabitLoop_Demo_Recording.mp4` are included in the submission package, not in Git. The video was recorded against this environment on 28 Nov 2026; the environment was destroyed afterwards, so the CloudFront URL shown in the video is no longer live.
 
 | File | Shows |
 | --- | --- |

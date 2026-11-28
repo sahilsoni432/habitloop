@@ -1,15 +1,18 @@
 # HabitLoop
 
+Repository: https://github.com/sahilsoni432/habitloop
+
 HabitLoop is a multi-tenant habit and community-challenge application. Its SvelteKit web app calls six Spring services through an nginx gateway. The services use separate PostgreSQL databases where applicable, and asynchronous activity/event processing uses EventBridge, SQS, a normalizer, and DynamoDB.
 
 ## What is implemented
 
 - Sign-up, login, and a user profile.
-- Scheduled activities and activity logs, including idempotent log creation.
-- Public/private challenges, invitations, participation, and progress.
+- Scheduled activities and activity logs, including idempotent log creation, completion, and deletion.
+- Public/private challenges, invitations, participation, progress, leaving, and owner-only deletion.
 - Wearable connection management, one-time ingest keys, and a demo wearable.
 - Analytics summaries, trends, activity timing, challenge progress, and cohorts.
 - Rule-based timing/frequency recommendations with accept and dismiss actions.
+- A public in-app Guide page at `/about`.
 
 ## Architecture
 
@@ -32,7 +35,7 @@ flowchart LR
     Analytics --> Dynamo[("DynamoDB: habitloop-analytics")]
 
     Integration -->|"DeviceEventReceived"| EventBridge["EventBridge: habitloop-bus"]
-    EventBridge --> NormalizerQueue["SQS: normalizer-events"]
+    EventBridge --> NormalizerQueue["SQS: normalizer-events (LocalStack only)"]
     NormalizerQueue --> Normalizer["event-normalizer"]
     Normalizer -->|"ActivityLogRequested"| EventBridge
     EventBridge --> ActivityQueue["SQS: activity-log-requests"]
@@ -42,6 +45,8 @@ flowchart LR
     EventBridge --> AnalyticsQueue["SQS: analytics-events"]
     AnalyticsQueue --> Analytics
 ```
+
+On AWS, the EventBridge rule invokes the event-normalizer Lambda directly; failed invocations go to `normalizer-dlq`. The `normalizer-events` queue is used only in LocalStack.
 
 In Docker Compose, LocalStack supplies EventBridge, SQS, and DynamoDB. The normalizer runs through `LocalSqsRunner`; `LambdaHandler` is its AWS Lambda entry point. Analytics uses DynamoDB rather than a PostgreSQL database. The Compose PostgreSQL container initializes a separate database for each of the other five services.
 
@@ -55,7 +60,7 @@ In Docker Compose, LocalStack supplies EventBridge, SQS, and DynamoDB. The norma
 | integration-service | Connections and provider-event ingestion | 8084 | PostgreSQL `habitloop_integration` | Publishes `DeviceEventReceived`; consumes none |
 | analytics-service | Activity summaries, timing, trends, and challenge analytics | 8085 | DynamoDB `habitloop-analytics` | Consumes `ActivityLogged`, `ChallengeJoined`, and `ChallengeLeft` from `analytics-events`; publishes none |
 | recommendation-service | Rule-based recommendation refresh and decisions | 8086 | PostgreSQL `habitloop_recommendation` | No EventBridge/SQS events; reads activity and analytics over REST |
-| event-normalizer | Validates and converts device events into activity-log requests | Compose worker; no published host port | No service database | Consumes `DeviceEventReceived` from `normalizer-events`; publishes `ActivityLogRequested` |
+| event-normalizer | Validates and converts device events into activity-log requests | Compose worker; no published host port; AWS Lambda | No service database | LocalStack: consumes `DeviceEventReceived` from `normalizer-events`; AWS: invoked directly by EventBridge, with failed invocations sent to `normalizer-dlq`; publishes `ActivityLogRequested` |
 
 The Compose ports are exposed on the host. Swagger UI for each service is at `http://localhost:<port>/swagger-ui/index.html`; see [Local setup](docs/SETUP.md).
 
@@ -69,7 +74,7 @@ sequenceDiagram
     participant Integration as integration-service
     participant DB as integration PostgreSQL
     participant EB as EventBridge habitloop-bus
-    participant NQ as SQS normalizer-events
+    participant NQ as SQS normalizer-events (LocalStack only)
     participant Normalizer as event-normalizer
     participant AQ as SQS activity-log-requests
     participant Activity as activity-service
@@ -96,7 +101,7 @@ sequenceDiagram
     Analytics->>Analytics: Write tenant-scoped DynamoDB aggregate
 ```
 
-Locally, the normalizer is a Compose worker using the SQS runner; the Lambda handler wraps the same normalizer logic in AWS.
+Locally, the normalizer is a Compose worker using the SQS runner. In AWS, the EventBridge rule invokes the Lambda handler directly; failed invocations go to `normalizer-dlq`.
 
 ### Refresh and accept a recommendation
 
@@ -133,7 +138,7 @@ The current `RecommendationExplainer` implementation is `RulesRecommendationExpl
 ## Multi-tenancy and security
 
 - Service APIs validate a bearer JWT; `TenantContext` obtains tenant and user identity from its claims, including `tenant_id`. Tenant-owned reads and writes are scoped to that context.
-- The web app stores the access token in the `hl_token` cookie with `httpOnly`, `SameSite=Lax`, and `Secure` outside development. The browser does not receive the token in frontend API calls; SvelteKit server code forwards it as `Authorization: Bearer`.
+- The web app stores the access token in the `hl_token` cookie with `httpOnly` and `SameSite=Lax`; the cookie is `Secure` when the request is served over HTTPS. The browser does not receive the token in frontend API calls; SvelteKit server code forwards it as `Authorization: Bearer`.
 - APIs are stateless JWT endpoints, so Spring CSRF protection is not needed. SvelteKit checks the origin on form actions and rejects cross-site POSTs with `403`; set `ORIGIN` in production. The browser session cookie is also `httpOnly` and `SameSite=Lax`.
 - Provider event ingestion uses `X-Ingest-Key` at `POST /api/integrations/events/{connectionId}`. Connection creation returns a one-time ingest key. This endpoint is exempt from bearer authentication and requires that connection's ingest key.
 - Activity log requests accept `Idempotency-Key`. Device event uniqueness is tenant/source/external-event ID; activity log uniqueness is tenant/idempotency key.
@@ -142,7 +147,7 @@ The current `RecommendationExplainer` implementation is `RulesRecommendationExpl
 
 The `DeviceEventReceived`, `ActivityLogged`, `ChallengeJoined`, and `ChallengeLeft` listeners publish immediately after the database transaction commits (`AFTER_COMMIT`). Integration raw events and activity logs use `published_at` markers, and challenge participation uses publication markers. The 30-second scheduled relays only retry rows whose publication marker is still unset. A failed immediate publication therefore remains eligible for retry. If publishing succeeds but marking the row fails, a retry can publish a duplicate.
 
-The local queues are `normalizer-events`, `activity-log-requests`, and `analytics-events`; each has a corresponding `-dlq` queue with a redrive policy after five receives. Duplicate raw device events return the existing event, activity log keys are unique per tenant, and analytics records processed event IDs. Event IDs are stable across retries: they come from persisted event/log IDs or deterministic name-based IDs. The analytics consumer uses conditional event markers to drop duplicates.
+In LocalStack, the queues are `normalizer-events`, `activity-log-requests`, and `analytics-events`; each has a corresponding `-dlq` queue with a redrive policy after five receives. In AWS, EventBridge invokes the event-normalizer Lambda directly, and failed invocations go to `normalizer-dlq`; the SQS queues are `activity-log-requests` and `analytics-events`, each with its DLQ. Duplicate raw device events return the existing event, activity log keys are unique per tenant, and analytics records processed event IDs. Event IDs are stable across retries: they come from persisted event/log IDs or deterministic name-based IDs. The analytics consumer uses conditional event markers to drop duplicates.
 
 SQS does not guarantee message order. The analytics calculations tolerate reordering: streaks and trends are based on date sets, and a challenge join/leave only takes effect when its `occurredAt` is newer than the stored `lastChangeNanos`.
 
@@ -156,7 +161,7 @@ SQS does not guarantee message order. The analytics calculations tolerate reorde
 
 ## Frontend
 
-The web app uses SvelteKit 2, Svelte 5, and TypeScript. Shared state uses Svelte runes in [frontend/src/lib/state/](frontend/src/lib/state/), with `.svelte.ts` modules. The implemented page routes are `/onboarding`, `/dashboard`, `/challenges`, `/integrations`, and `/recommendations`. The root route redirects to `/dashboard`, and `/healthz` is the web health check.
+The web app uses SvelteKit 2, Svelte 5, and TypeScript. Shared state uses Svelte runes in [frontend/src/lib/state/](frontend/src/lib/state/), with `.svelte.ts` modules. The implemented page routes are `/onboarding`, `/dashboard`, `/challenges`, `/integrations`, `/recommendations`, and `/about` (the public in-app Guide). The root route redirects to `/dashboard`, and `/healthz` is the web health check.
 
 Lit web components are `hl-activity-summary`, `hl-challenge-card`, `hl-partner-tile`, and `hl-chart-widget`. API calls are made server-side through `frontend/src/lib/server/api.ts`; the browser does not call backend services directly or receive the JWT.
 
@@ -167,10 +172,13 @@ libs/common/                 Shared JWT, tenant, event, and web support
 services/                    Six Spring Boot services
 lambdas/event-normalizer/     Normalizer core, AWS handler, and local SQS runner
 frontend/                     SvelteKit web application
-gateway/                      Local nginx path routing
+gateway/                      nginx API gateway (Docker Compose and ECS)
 infra/local/                  LocalStack and PostgreSQL initialization
 infra/terraform/              Terraform modules and dev environment
 scripts/smoke.sh              Docker Compose end-to-end smoke test
+scripts/export-openapi.sh     Export service OpenAPI specifications
+scripts/push-images.sh        Build and push container images
+scripts/upload-frontend.sh    Upload frontend assets
 docs/                         Documentation
 ```
 
@@ -184,4 +192,8 @@ docs/                         Documentation
 
 Follow the [AWS deployment guide](docs/DEPLOYMENT.md) and see the [network diagram](docs/architecture/network-diagram.drawio).
 
-CloudFront creation may be blocked until AWS account verification is complete. The dev default falls back to the public ALB over HTTP; after verification, enable CloudFront with `-var="enable_cloudfront=true"` on Terraform applies.
+Deployed to `ap-south-1` behind CloudFront (HTTPS) on 28 Nov 2026 for the demo, then destroyed to avoid charges. See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for the `ENABLE_CLOUDFRONT` fallback.
+
+## Demo recording and deployment evidence
+
+`HabitLoop_Demo_Recording.mp4` and the console screenshots in `docs/deployment/` are included in the submission package, not in Git. The video shows the architecture, login, dashboard, adding an activity, the wearable → EventBridge → Lambda → SQS → DynamoDB pipeline, a private challenge invite, each AWS service's configuration, and accepting a timing recommendation.

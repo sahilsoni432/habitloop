@@ -18,14 +18,14 @@ habitloop/
 │   └── recommendation-service/  # :8086  frequency & timing recommendations
 ├── lambdas/event-normalizer/    # EventBridge-triggered Lambda (+ local SQS runner)
 ├── frontend/                    # SvelteKit (Svelte 5 runes) + Lit web components, adapter-node
-├── gateway/                     # local nginx mimicking ALB path routing (:8080)
+├── gateway/                     # nginx API gateway (:8080 locally; ECS service on AWS)
 ├── infra/terraform/             # modules/ + envs/dev
 ├── docs/                        # architecture, setup, API, walkthrough, diagrams, screenshots
 ├── scripts/                     # smoke tests, build/push helpers
 └── docker-compose.yml
 ```
 
-Path routing is the same locally (nginx) and in AWS (ALB):
+The nginx gateway does the API path routing in both environments. In AWS, the ALB forwards `/api/integrations/events/*` straight to integration-service and everything else to the web app, which calls the gateway through Service Connect:
 - `/api/auth/**`, `/api/users/**` → user-service
 - `/api/activities/**` → activity-service
 - `/api/challenges/**` → challenge-service
@@ -291,7 +291,7 @@ Path routing is the same locally (nginx) and in AWS (ALB):
 - **Note:** a small "How we pick these: simple rules from your logs" line.
 - **Empty state:** "No new ideas right now — keep logging and we'll spot patterns ✨".
 
-### 7.3 Interaction Polish (UI-4)
+### 7.3 Interaction Polish
 
 **Popovers and pickers**
 

@@ -21,3 +21,13 @@ npm run check
 npm run build
 npm test
 ```
+
+## End-to-end walkthrough
+
+```sh
+npm run walkthrough
+```
+
+This runs the Playwright end-to-end walkthrough and captures screenshots. The
+local stack must be running. The base URL is read from `PLAYWRIGHT_BASE_URL`,
+defaulting to `http://localhost:3000`.
