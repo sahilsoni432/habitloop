@@ -18,7 +18,7 @@ resource "aws_cloudwatch_event_bus" "habitloop" {
 resource "aws_sqs_queue" "activity_log_requests_dlq" {
   name                       = "activity-log-requests-dlq"
   visibility_timeout_seconds = 60
-  kms_master_key_id          = "alias/aws/sqs"
+  sqs_managed_sse_enabled    = true
 
   tags = {
     Name = "activity-log-requests-dlq"
@@ -28,7 +28,7 @@ resource "aws_sqs_queue" "activity_log_requests_dlq" {
 resource "aws_sqs_queue" "activity_log_requests" {
   name                       = "activity-log-requests"
   visibility_timeout_seconds = 60
-  kms_master_key_id          = "alias/aws/sqs"
+  sqs_managed_sse_enabled    = true
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.activity_log_requests_dlq.arn
     maxReceiveCount     = 5
@@ -42,7 +42,7 @@ resource "aws_sqs_queue" "activity_log_requests" {
 resource "aws_sqs_queue" "analytics_events_dlq" {
   name                       = "analytics-events-dlq"
   visibility_timeout_seconds = 60
-  kms_master_key_id          = "alias/aws/sqs"
+  sqs_managed_sse_enabled    = true
 
   tags = {
     Name = "analytics-events-dlq"
@@ -52,7 +52,7 @@ resource "aws_sqs_queue" "analytics_events_dlq" {
 resource "aws_sqs_queue" "analytics_events" {
   name                       = "analytics-events"
   visibility_timeout_seconds = 60
-  kms_master_key_id          = "alias/aws/sqs"
+  sqs_managed_sse_enabled    = true
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.analytics_events_dlq.arn
     maxReceiveCount     = 5
@@ -66,7 +66,7 @@ resource "aws_sqs_queue" "analytics_events" {
 resource "aws_sqs_queue" "normalizer_dlq" {
   name                       = "normalizer-dlq"
   visibility_timeout_seconds = 60
-  kms_master_key_id          = "alias/aws/sqs"
+  sqs_managed_sse_enabled    = true
 
   tags = {
     Name = "normalizer-dlq"
