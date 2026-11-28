@@ -1,5 +1,20 @@
 data "aws_caller_identity" "current" {}
 
+data "aws_cloudfront_cache_policy" "caching_optimized" {
+  count = var.enable_cloudfront ? 1 : 0
+  name  = "Managed-CachingOptimized"
+}
+
+data "aws_cloudfront_cache_policy" "caching_disabled" {
+  count = var.enable_cloudfront ? 1 : 0
+  name  = "Managed-CachingDisabled"
+}
+
+data "aws_cloudfront_origin_request_policy" "all_viewer_except_host_header" {
+  count = var.enable_cloudfront ? 1 : 0
+  name  = "Managed-AllViewerExceptHostHeader"
+}
+
 resource "aws_s3_bucket" "frontend" {
   bucket        = "${var.name_prefix}-frontend-${data.aws_caller_identity.current.account_id}"
   force_destroy = true
@@ -74,7 +89,7 @@ resource "aws_cloudfront_distribution" "frontend" {
     allowed_methods        = ["GET", "HEAD", "OPTIONS"]
     cached_methods         = ["GET", "HEAD", "OPTIONS"]
     compress               = true
-    cache_policy_id        = "658327ea-f89d-4fab-a63d-7e88639e58f6"
+    cache_policy_id        = data.aws_cloudfront_cache_policy.caching_optimized[0].id
   }
 
   default_cache_behavior {
@@ -83,8 +98,8 @@ resource "aws_cloudfront_distribution" "frontend" {
     allowed_methods          = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
     cached_methods           = ["GET", "HEAD", "OPTIONS"]
     compress                 = true
-    cache_policy_id          = "413fbb3c-7c5c-4c62-9c76-3f5d2e8ebfa5"
-    origin_request_policy_id = "b689b0a8-53d0-40ab-baf2-68738e2966ac"
+    cache_policy_id          = data.aws_cloudfront_cache_policy.caching_disabled[0].id
+    origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer_except_host_header[0].id
   }
 
   restrictions {
