@@ -11,19 +11,15 @@ locals {
     ],
   )
 
-  ecs_utilization_metrics = flatten([
-    for service_name in values(var.ecs_service_names) : [
-      ["AWS/ECS", "CPUUtilization", "ClusterName", var.ecs_cluster_name, "ServiceName", service_name, { stat = "Average", label = "${service_name} CPU" }],
-      ["AWS/ECS", "MemoryUtilization", "ClusterName", var.ecs_cluster_name, "ServiceName", service_name, { stat = "Average", label = "${service_name} memory" }],
-    ]
-  ])
+  ecs_utilization_metrics = concat(
+    [for service_name in values(var.ecs_service_names) : ["AWS/ECS", "CPUUtilization", "ClusterName", var.ecs_cluster_name, "ServiceName", service_name, { stat = "Average", label = "${service_name} CPU" }]],
+    [for service_name in values(var.ecs_service_names) : ["AWS/ECS", "MemoryUtilization", "ClusterName", var.ecs_cluster_name, "ServiceName", service_name, { stat = "Average", label = "${service_name} memory" }]],
+  )
 
-  ecs_task_count_metrics = flatten([
-    for service_name in values(var.ecs_service_names) : [
-      ["ECS/ContainerInsights", "RunningTaskCount", "ClusterName", var.ecs_cluster_name, "ServiceName", service_name, { stat = "Average", label = "${service_name} running" }],
-      ["ECS/ContainerInsights", "DesiredTaskCount", "ClusterName", var.ecs_cluster_name, "ServiceName", service_name, { stat = "Average", label = "${service_name} desired" }],
-    ]
-  ])
+  ecs_task_count_metrics = concat(
+    [for service_name in values(var.ecs_service_names) : ["ECS/ContainerInsights", "RunningTaskCount", "ClusterName", var.ecs_cluster_name, "ServiceName", service_name, { stat = "Average", label = "${service_name} running" }]],
+    [for service_name in values(var.ecs_service_names) : ["ECS/ContainerInsights", "DesiredTaskCount", "ClusterName", var.ecs_cluster_name, "ServiceName", service_name, { stat = "Average", label = "${service_name} desired" }]],
+  )
 
   queue_depth_metrics = [
     for queue_name in values(var.queue_names) :
